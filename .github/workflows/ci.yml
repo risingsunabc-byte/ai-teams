@@ -53,6 +53,34 @@ jobs:
         shell: bash
         run: python -B -m unittest discover -s tests -p "test_*.py" -v
 
+      - name: Build Docker image and verify MCP stdio handshake
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        shell: bash
+        run: |
+          docker build -t ai-teams:ci .
+          python -B -c "
+          import json, subprocess
+          proc = subprocess.Popen(
+              ['docker', 'run', '--rm', '-i', 'ai-teams:ci'],
+              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+          )
+          msgs = [
+              {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2024-11-05', 'capabilities': {}, 'clientInfo': {'name': 'ci-docker', 'version': '1.0'}}},
+              {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+              {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list', 'params': {}},
+              {'jsonrpc': '2.0', 'id': 3, 'method': 'ping', 'params': {}},
+          ]
+          out, err = proc.communicate('\n'.join(json.dumps(m) for m in msgs) + '\n', timeout=30)
+          assert proc.returncode == 0, f'rc={proc.returncode} stderr={err!r}'
+          assert err == '', f'unexpected stderr: {err!r}'
+          lines = [json.loads(line) for line in out.splitlines() if line.strip()]
+          assert len(lines) == 3, f'expected 3 responses, got {len(lines)}'
+          assert lines[0]['result']['serverInfo']['name'] == 'claude-executor'
+          assert len(lines[1]['result']['tools']) == 11
+          assert lines[2]['result'] == {}
+          print('OK: Docker MCP stdio handshake verified (11 tools)')
+          "
+
       - name: Assert no bytecode caches remain
         shell: bash
         run: |

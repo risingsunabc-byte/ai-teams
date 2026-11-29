@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import unittest
 from pathlib import Path
@@ -265,6 +266,7 @@ class YamlConfigTests(unittest.TestCase):
             "PYTHONDONTWRITEBYTECODE",
             "build_installers.py --check",
             "unittest discover",
+            "docker build",
             "__pycache__",
         ):
             self.assertIn(needle, text, f"ci.yml: missing {needle!r}")
@@ -299,6 +301,87 @@ class GitAttributesTests(unittest.TestCase):
         self.assertTrue(has("scripts/init-ai-team.ps1", "linguist-generated"))
         self.assertTrue(has(".agents/plugins/claude-executor/*.py", "linguist-"))
         self.assertTrue(has("docs/**", "linguist-documentation"))
+
+
+class GlamaAndDockerTests(unittest.TestCase):
+    def test_glama_json_valid(self) -> None:
+        path = REPO_ROOT / "glama.json"
+        self.assertTrue(path.is_file(), "missing glama.json")
+        data = json.loads(path.read_bytes().decode("utf-8"))
+        self.assertEqual(
+            data["$schema"], "https://glama.ai/mcp/schemas/server.json"
+        )
+        self.assertIsInstance(data.get("maintainers"), list)
+        self.assertIn("risingsunabc-byte", data["maintainers"])
+
+    def test_dockerfile_valid(self) -> None:
+        path = REPO_ROOT / "Dockerfile"
+        self.assertTrue(path.is_file(), "missing Dockerfile")
+        text = _read_utf8(path)
+        text.encode("ascii")
+        self.assertNotIn("\t", text, "Dockerfile: tabs are not allowed")
+        for needle in (
+            "FROM python:3.12-slim",
+            "PYTHONDONTWRITEBYTECODE=1",
+            "PYTHONUNBUFFERED=1",
+            "USER mcp",
+            "mcp_server.py",
+            "claude_runner.py",
+            "agy_runner.py",
+            'CMD ["python3", "-B", "/app/.agents/plugins/claude-executor/mcp_server.py"]',
+        ):
+            self.assertIn(needle, text, f"Dockerfile: missing {needle!r}")
+        self.assertIn(
+            'org.opencontainers.image.licenses="Apache-2.0"',
+            text,
+            "Dockerfile: license label must be Apache-2.0 (matches LICENSE)",
+        )
+        self.assertNotIn(
+            'org.opencontainers.image.licenses="MIT"',
+            text,
+            "Dockerfile: MIT license label is not allowed (LICENSE is Apache-2.0)",
+        )
+        plugin_path = (
+            REPO_ROOT / ".agents" / "plugins" / "claude-executor" / "plugin.json"
+        )
+        plugin_version = json.loads(plugin_path.read_bytes().decode("utf-8"))["version"]
+        self.assertIn(
+            f'org.opencontainers.image.version="{plugin_version}"',
+            text,
+            "Dockerfile: image version label must match plugin.json version",
+        )
+        self.assertNotIn("EXPOSE", text, "Dockerfile: EXPOSE is not allowed")
+
+    def test_dockerignore_keeps_plugin_sources(self) -> None:
+        path = REPO_ROOT / ".dockerignore"
+        self.assertTrue(path.is_file(), "missing .dockerignore")
+        lines = [
+            line.strip()
+            for line in _read_utf8(path).splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        for entry in (
+            ".git",
+            "__pycache__",
+            "**/__pycache__",
+            "**/*.pyc",
+            "**/*.pyo",
+            ".agents/state",
+            ".agents/agents",
+        ):
+            self.assertIn(entry, lines, f".dockerignore: missing {entry!r}")
+        forbidden = {
+            ".agents",
+            ".agents/",
+            ".agents/plugins",
+            ".agents/plugins/",
+            "LICENSE",
+            "README.md",
+        }
+        for entry in lines:
+            self.assertNotIn(
+                entry, forbidden, f".dockerignore: must not ignore {entry!r}"
+            )
 
 
 if __name__ == "__main__":
