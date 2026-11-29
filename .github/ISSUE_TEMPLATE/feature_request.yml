@@ -1,0 +1,43 @@
+name: Feature Request
+description: Propose a new capability or improvement for ai-teams.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      description: Which area does this request target?
+      options:
+        - External CLI adapter
+        - Installer / upgrade flow
+        - Testing & CI
+        - Windows parity
+        - Cost, token & telemetry
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+      description: What pain point or limitation are you hitting today?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed design
+      description: Describe the desired behavior, interfaces, flags, or MCP tool schema. Sketches are welcome.
+    validations:
+      required: true
+  - type: checkboxes
+    id: willingness
+    attributes:
+      label: Contribution
+      description: Would you be willing to help implement this?
+      options:
+        - label: I can open a pull request for this.
+        - label: I can help test on my platform.
+        - label: I can help with documentation.

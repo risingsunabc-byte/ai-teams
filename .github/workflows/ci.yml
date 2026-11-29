@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.9"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Verify installer templates are byte-exact
+        shell: bash
+        run: python -B scripts/build_installers.py --check
+
+      - name: Compile all Python sources in memory
+        shell: bash
+        run: |
+          python -B -c "import pathlib, sys; [compile(pathlib.Path(p).read_bytes(), p, 'exec') for p in sys.argv[1:]]" \
+            .agents/plugins/claude-executor/*.py \
+            scripts/build_installers.py \
+            tests/*.py
+
+      - name: Syntax-check shell scripts
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash -n scripts/init-ai-team.sh .agents/scripts/claude-exec.sh .agents/scripts/agy-exec.sh
+
+      - name: Run test suite
+        shell: bash
+        run: python -B -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Assert no bytecode caches remain
+        shell: bash
+        run: |
+          if find . -type d -name __pycache__ | grep -q .; then
+            echo "ERROR: __pycache__ directories were created:"
+            find . -type d -name __pycache__
+            exit 1
+          fi
+          echo "OK: no __pycache__ directories found"

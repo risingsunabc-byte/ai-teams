@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: MCP Tools, CLI & Setup Guide
+    url: https://github.com/risingsunabc-byte/ai-teams/blob/main/docs/mcp-tools.md
+    about: Tool schemas, model routing, exit codes, initializer flags, and the startup checklist.
+  - name: Architecture & Internal Design
+    url: https://github.com/risingsunabc-byte/ai-teams/blob/main/docs/architecture.md
+    about: Concurrency, state handling, blind-review isolation, guardrails, and Swarm/Teamwork playbooks.

@@ -1,0 +1,12 @@
+# Exclude monolithic self-extracting installer scripts (embedded templates) from
+# GitHub Linguist language statistics and collapse them in PR diffs.
+scripts/init-ai-team.sh linguist-generated=true
+scripts/init-ai-team.ps1 linguist-generated=true
+
+# Force GitHub Linguist to detect core Python engine and CLI wrappers inside .agents/.
+.agents/plugins/claude-executor/*.py linguist-vendored=false linguist-detectable=true
+.agents/scripts/*.sh linguist-vendored=false linguist-detectable=true
+.agents/scripts/*.ps1 linguist-vendored=false linguist-detectable=true
+
+# Exclude documentation from language statistics.
+docs/** linguist-documentation=true

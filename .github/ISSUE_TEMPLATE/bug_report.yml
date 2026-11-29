@@ -1,0 +1,66 @@
+name: Bug Report
+description: Report a defect in an ai-teams MCP tool, CLI wrapper, or installer.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please search existing issues first, and **redact any secrets, tokens, API keys, and private paths** from pasted output.
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      description: Where did the issue occur?
+      options:
+        - WSL2 Ubuntu
+        - Linux
+        - macOS
+        - Windows PowerShell
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Tool versions
+      description: Output of `python3 --version`, `claude --version`, `agy --version`, and the ai-teams version (e.g. v2.5.2).
+      placeholder: |
+        Python 3.12.x
+        claude x.y.z
+        agy 1.5.18
+        ai-teams v2.5.2
+    validations:
+      required: true
+  - type: input
+    id: affected-tool
+    attributes:
+      label: Affected MCP tool / CLI wrapper
+      description: Which entrypoint misbehaved?
+      placeholder: e.g. agy_verify, claude_execute_start, .agents/scripts/claude-exec.sh
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal commands or MCP calls that trigger the defect.
+      placeholder: |
+        1. Run ...
+        2. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs. actual behavior
+      description: What should have happened, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Healthcheck / stderr output
+      description: Paste relevant output from `claude_healthcheck`, `agy_healthcheck`, or CLI stderr. Redact secrets first.
+      render: shell
+    validations:
+      required: false
