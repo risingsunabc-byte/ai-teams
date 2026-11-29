@@ -9,6 +9,7 @@
 ![Platforms](https://img.shields.io/badge/platform-macOS_%7C_Linux_%7C_WSL2_%7C_Windows_PowerShell-informational)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![CI](https://github.com/risingsunabc-byte/ai-teams/actions/workflows/ci.yml/badge.svg)](https://github.com/risingsunabc-byte/ai-teams/actions/workflows/ci.yml)
+[![Glama MCP Server](https://glama.ai/mcp/servers/risingsunabc-byte/ai-teams/badges/score.svg)](https://glama.ai/mcp/servers/risingsunabc-byte/ai-teams)
 
 > **Stop letting an AI grade its own homework. Never stall mid-feature on Claude rate limits.**
 
