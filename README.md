@@ -36,6 +36,7 @@ Instead of letting a single LLM write and review its own code—or stalling mid-
 - [System Architecture](#system-architecture)
 - [Core Principles & Internal Mechanisms](#core-principles--internal-mechanisms)
 - [Planning Methodology & Workflows](#planning-methodology--workflows)
+- [Combining ai-teams with Antigravity Swarm and Teamwork](#combining-ai-teams-with-antigravity-swarm-and-teamwork)
 - [Multilingual Team Support](#multilingual-team-support)
 - [Directory Structure](#directory-structure)
 - [Model Routing & 11 MCP Tools](#model-routing--11-mcp-tools)
@@ -199,6 +200,49 @@ sequenceDiagram
     end
     A-->>User: Merged evidence, verdicts & final report
 ```
+
+### Combining ai-teams with Antigravity Swarm and Teamwork
+
+Antigravity's built-in `/swarm` and `/teamwork` are **single-account, in-platform** multi-agent orchestrators (excelling at high-concurrency module fan-out and multi-hour autonomous builds), whereas `ai-teams` is a **cross-vendor, multi-account relay** focused on quota efficiency, isolated cross-model blind review, and warm-session incremental iteration. They complement each other well when run in **sequential phases**.
+
+#### Quick Comparison: `ai-teams` vs. `/swarm` vs. `/teamwork`
+
+| Dimension | `ai-teams` (This Project) | Antigravity `/swarm` | Antigravity `/teamwork` |
+| :--- | :--- | :--- | :--- |
+| **Core Role** | Cross-engine relay (`Plan -> Execute -> Blind Audit -> Fix`) | Parallel worker swarm splitting one task into independent pieces | Long-horizon autonomous project team (hours to days) |
+| **Accounts & Quota** | **Multi-account / cross-vendor:** offloads coding to local Claude CLI and routine audits/failover to Account B `agy` | **Single account (`Quota Heavy`):** all workers and verifiers draw from the active Antigravity account | **Single account:** all milestone builders and critics draw from the active Antigravity account |
+| **Collaboration Topology** | Single-writer RWLock + concurrent read-only auditors; state handed off via `.agents/state/` | Multi-writer parallel worktrees (`share` / `branch`) coordinated over a shared message board | Scope interview -> milestone breakdown -> autonomous builders + Critic / Challenger / Auditor |
+| **Verification Style** | **Strict cross-vendor double-blind:** auditors never see executor self-reports or each other; host snapshots enforce `read_only_violation` | Collaborative verification on a public message board (verifiers see briefs and worker posts) | Built-in multi-role critique and acceptance auditing inside the Antigravity platform |
+| **Best Fit** | Daily 80% iteration, strict cross-vendor blind review, quota conservation, external CLI failover | Fast parallel sprint across 3-8 non-overlapping modules when quota is plentiful | 0-to-1 greenfield builds or repo-wide migrations requiring long unattended runs |
+
+#### Three Practical Hybrid Playbooks
+
+**Playbook 1: `/swarm` Parallel Sprint -> `ai-teams` Double-Blind Audit & Low-Cost Fix Loop (Most Common)**
+*Best for:* Medium-to-large features that split cleanly into 3-6 independent modules (e.g., UI, API, tests, docs) where you want parallel speed plus strict cross-vendor sign-off without burning primary quota on follow-up bug fixes.
+1. **Phase 1 (Parallel Build):** Open a dedicated `/swarm` conversation to implement independent modules concurrently and merge them back into the main workspace — **do not `git commit` yet**.
+2. **Phase 2 (Cross-Vendor Double-Blind Sign-Off):** After `/swarm` finishes and merges, switch to a normal conversation (outside `/swarm`) and prompt:
+   > "`/swarm` changes are merged into the workspace (uncommitted). Run `agy_verify` (use `async_mode=true` for large diffs) and `claude_verify` in parallel with `diff_scope="workspace"` to perform a cross-vendor double-blind audit focusing on cross-module contracts, edge cases, and regressions, then deduplicate and summarize both reports."
+3. **Phase 3 (Low-Cost Fix Loop):** If either auditor reports `FAIL`, **do not re-open `/swarm`** — fix items sequentially via `claude_execute` (local Claude quota), re-verify with `agy_verify`, and then commit.
+
+**Playbook 2: `agy_plan` Blueprint -> `/swarm` Parallel Build -> `ai-teams` Contract Audit**
+*Best for:* Large, unfamiliar repositories where upfront exploration would consume heavy Account A quota or cause `/swarm` workers to collide on shared files.
+1. **Phase 1 (Offloaded Blueprint):** In a normal conversation, let Account B map the repository read-only:
+   > "Use `agy_plan` to scan the repo read-only, split the requirement into modules with non-overlapping file ownership and explicit interface contracts, and save the approved plan to `.agents/plans/01-feature.md`."
+2. **Phase 2 (Contract-Driven `/swarm`):** Once you approve `.agents/plans/01-feature.md`, start a separate `/swarm` conversation:
+   > "`/swarm` Implement `.agents/plans/01-feature.md` in parallel strictly following its module boundaries and interface contracts (one worker per module). Merge everything back into the workspace without committing."
+3. **Phase 3 (Blueprint-Backed Double-Blind Audit):** Return to a normal conversation and pass both `plan_file=".agents/plans/01-feature.md"` and `diff_scope="workspace"` to `agy_verify` + `claude_verify` to verify completeness and contract fidelity.
+
+**Playbook 3: `/teamwork` 0-to-1 Bootstrap -> `ai-teams` 1-to-N Daily Maintenance**
+*Best for:* Greenfield projects or large migrations that need an autonomous initial scaffold followed by lightweight, quota-frugal daily iteration.
+1. **Phase 1:** Run `/teamwork` through its scope interview to deliver and `git commit` the initial 0-to-1 architecture.
+2. **Phase 2:** Handle all subsequent features and bug fixes in regular conversations using `ai-teams` (`Neon plan -> claude_execute warm session -> agy_verify`). Whenever you later drop back into `/swarm` for another batch refactor, `claude_execute`'s automatic `external_drift_injected` delta ensures the warm session picks up every external disk change cleanly.
+
+#### Four Rules to Avoid Pitfalls
+
+1. **Keep `/swarm` and `ai-teams` in separate conversations:** `/swarm` coordinator instructions require delegating all technical work to swarm workers, which conflicts with `GEMINI.md`'s main-session `claude_execute` routing. Run `/swarm` in its own chat; switch to a regular chat for `ai-teams` audits and fixes.
+2. **Never write concurrently across systems:** The MCP server's RWLock serializes `claude_execute` and `agy_execute` against each other, but cannot lock native `/swarm` or `/teamwork` workers. Always wait until native workers stop and merge before invoking `ai-teams`.
+3. **Audit native edits with `diff_scope="workspace"` before committing:** The default `diff_scope="last_run"` diffs against the last `claude_execute` checkpoint, which does not cover edits made by `/swarm` or `/teamwork`. Keep merged changes uncommitted and pass `diff_scope="workspace"` (if already committed, pass the base range such as `git diff <base>..HEAD` via `extra_context` so read-only auditors can inspect it).
+4. **Use `async_mode=true` on large merged diffs:** A `/swarm` merge touching dozens of files can exceed `agy_verify`'s `150s` sync window; pass `async_mode=true` and poll with `claude_execute_status`.
 
 ### Multilingual Team Support
 
@@ -387,6 +431,7 @@ All rules (`GEMINI.md`), custom agent definitions (`.agents/agents/*.md`), Pytho
 - [系统架构](#系统架构)
 - [核心原理与内部机制](#核心原理与内部机制)
 - [规划方法与日常工作流](#规划方法与日常工作流)
+- [与 Antigravity 原生 Swarm 和 Teamwork 的对比与组合玩法](#与-antigravity-原生-swarm-和-teamwork-的对比与组合玩法)
 - [多语言团队支持](#多语言团队支持)
 - [目录结构](#目录结构)
 - [模型路由与 11 个 MCP 工具](#模型路由与-11-个-mcp-工具)
@@ -550,6 +595,49 @@ sequenceDiagram
     end
     A-->>User: 汇总去重后的最终证据与结论
 ```
+
+### 与 Antigravity 原生 Swarm 和 Teamwork 的对比与组合玩法
+
+Antigravity 内置的 `/swarm` 与 `/teamwork` 属于**平台内、单账号**原生多智能体编排（擅长同账号高并发拆模块与长周期自治）；而 `ai-teams` 是基于 MCP 构建的**跨厂商、多账号接力流水线**（擅长省配额、跨模型硬隔离盲审与温会话轻量迭代）。两者并不冲突，按**“分阶段接力、绝不同时写盘”**组合使用效果最佳。
+
+#### 核心维度对比：`ai-teams` vs `/swarm` vs `/teamwork`
+
+| 维度 | `ai-teams`（本项目） | Antigravity `/swarm` | Antigravity `/teamwork` |
+| :--- | :--- | :--- | :--- |
+| **核心定位** | 跨引擎接力流水线（`规划 -> 执行 -> 盲审 -> 修复`） | 多 Worker 并行蜂群（把单个任务拆块同时做） | 长周期自治项目组（数小时至数天的大工程） |
+| **账号与配额** | **多账号 / 跨厂商分流：** 主执行走本地 Claude CLI，日常盲审与限流兜底走账号 B `agy` | **单账号消耗（`Quota Heavy`）：** 所有 Worker 与 Verifier 共享当前 Antigravity 账号配额 | **单账号消耗：** 所有里程碑实现与评审角色共享当前 Antigravity 账号配额 |
+| **协作拓扑** | 单写者 RWLock + 多只读并行审；通过 `.agents/state/` 跨引擎状态交接 | 多写者并行 worktree（`share` / `branch`），通过共享消息板 `@mention` 实时协作 | 范围访谈 -> 里程碑拆解 -> 自治实现 + Critic / Challenger / Auditor 多角色质检 |
+| **验证 / 盲审机制** | **硬隔离跨厂商双盲审：** 审计方互不可见且不看执行器自述；宿主快照强制防只读篡改（`read_only_violation`） | 公开消息板协同复核（Verifier 可见全部 brief 与讨论记录） | 平台内置多角色批判与验收闭环 |
+| **最佳适用场景** | 日常 80% 迭代开发、严格跨厂商盲审、节省主账号额度、外部 CLI 限流兜底 | 需求可清晰拆分为 3~8 个互不冲突模块、追求并发提速且配额充裕 | 从 0 到 1 的大工程、整库迁移等长程低人工介入任务 |
+
+#### 3 套实用组合玩法
+
+**玩法 1：`/swarm` 并行冲刺 + `ai-teams` 跨厂商双盲终审 & 低成本收尾（最常用）**
+*适用场景：* 中大型需求可拆成 3~6 个互不冲突的模块（如前端页面、后端接口、单测、文档），既要并发速度，又要跨厂商严格把关，且不想在修尾 bug 上继续消耗主账号额度。
+1. **阶段 1（并发写代码）：** 新开一个 `/swarm` 专用对话拆模块并行开发，完成后合并回主工作区——**先不要 `git commit`**。
+2. **阶段 2（跨厂商双盲终审）：** 等 `/swarm` 全部收工合并后，切回普通对话（不带 `/swarm`）发送：
+   > “`/swarm` 的改动已经合并到工作区（未提交）。请并行调用 `agy_verify`（大改动使用 `async_mode=true`）和 `claude_verify`，传 `diff_scope="workspace"` 对整个未提交工作区做跨厂商双盲终审，重点检查跨模块接口一致性、边界条件与回归风险，并把两份结果去重汇总。”
+3. **阶段 3（低成本修尾）：** 若双盲审报 `FAIL`，**不要再开 `/swarm`**，直接用 `claude_execute`（本地 Claude 额度）逐项修复，再跑 `agy_verify` 复审通过后 `git commit`。
+
+**玩法 2：`agy_plan` 省额度出蓝图 + `/swarm` 照单并发写 + `ai-teams` 按蓝图验收**
+*适用场景：* 大仓库需求尚未拆清，直接开 `/swarm` 摸底既费账号 A 额度，又容易导致多个 Worker 改到同一批文件产生冲突。
+1. **阶段 1（账号 B 离线拆蓝图）：** 在普通对话中先让 `agy_plan` 只读扫库：
+   > “请用 `agy_plan` 只读分析仓库，把需求拆成文件边界互不重叠的模块清单与接口契约，确认后保存到 `.agents/plans/01-feature.md`。”
+2. **阶段 2（`/swarm` 照图并发施工）：** 确认 `.agents/plans/01-feature.md` 无误后，新开 `/swarm` 对话：
+   > “`/swarm` 严格按 `.agents/plans/01-feature.md` 的模块边界和接口契约并行实现（每个独立模块派一个 worker），完成后合回主工作区，先不要 commit。”
+3. **阶段 3（拿同一份蓝图做双盲核对）：** 切回普通对话，将 `plan_file=".agents/plans/01-feature.md"` 与 `diff_scope="workspace"` 一并传给 `agy_verify` + `claude_verify`，专门核查漏项与契约偏离。
+
+**玩法 3：`/teamwork` 跑 0→1 大骨架 + `ai-teams` 接管 1→N 日常迭代**
+*适用场景：* 新项目冷启动或整库大重构需要长程无人值守搭骨架，进入稳定期后切换为轻量高频维护。
+1. **阶段 1：** 用 `/teamwork` 完成范围访谈、跑通 0→1 初始版本并 `git commit` 落盘。
+2. **阶段 2：** 后续日常需求与小修小补全部回到普通对话，走 `ai-teams` 常规接力（`Neon 规划 -> claude_execute 温会话 -> agy_verify`）。即使中途再次运行 `/swarm` 批量改动文件，`claude_execute` 的外部漂移检测（`external_drift_injected`）也会自动把外部改动差量注入温会话，避免旧上下文覆盖新代码。
+
+#### 4 条防踩坑铁律
+
+1. **分对话运行，勿混在同一个对话里：** `/swarm` 的 Coordinator 规则要求把技术活派给 swarm workers，容易与 `GEMINI.md` 中主会话调 `claude_execute` 的规则冲突。建议 `/swarm` 单独开一个对话冲刺，合并后再回普通对话跑 `ai-teams`。
+2. **绝不同时写盘：** MCP 的 RWLock 只会互斥 `claude_execute` 与 `agy_execute`，无法锁住原生 `/swarm` 或 `/teamwork` 的 Worker。务必等原生团队彻底停手并合并落盘后，再调用 `ai-teams`。
+3. **审原生改动必须用 `diff_scope="workspace"` 且先别 commit：** 默认 `diff_scope="last_run"` 只对比上次 `claude_execute` 的检查点，覆盖不到 `/swarm` / `/teamwork` 的改动。保持合并后的改动处于未提交状态并传 `diff_scope="workspace"`（若已 commit，则需通过 `extra_context` 明确指定 `git diff <base>..HEAD` 让只读审计器自行核对）。
+4. **大合并盲审开启异步：** `/swarm` 一次合回几十个文件时，`agy_verify` 同步模式可能触及 `150s` 上限，显式开启 `async_mode=true` 并配合 `claude_execute_status` 轮询最稳。
 
 ### 多语言团队支持
 
