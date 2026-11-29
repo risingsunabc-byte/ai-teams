@@ -11,12 +11,12 @@
 ![Zero Dependencies](https://img.shields.io/badge/Python_3-Zero_Dependencies-2ea44f)
 ![Platforms](https://img.shields.io/badge/platform-WSL2_%7C_Linux_%7C_macOS_%7C_PowerShell-informational)
 
-**`ai-teams`** is a **zero-dependency Model Context Protocol (MCP) server, `GEMINI.md` rule kit, and multi-agent coding workflow** that unites **Google Antigravity IDE (`agy` CLI)**, **Anthropic Claude Code CLI (`claude`)**, and **Anthropic-compatible APIs (DeepSeek, OpenRouter, LiteLLM)** into an automated **Plan -> Execute -> Cross-Vendor Blind Code Review -> Quota-Failover** engineering team across **WSL2 (Ubuntu), Linux, macOS, and Windows PowerShell**.
+**`ai-teams`** is a **zero-dependency Model Context Protocol (MCP) server, `GEMINI.md` rule kit, and multi-agent coding workflow** that unites **Google Antigravity IDE (`agy` CLI)** and **Anthropic Claude Code CLI (`claude`)** into an automated **Plan -> Execute -> Cross-Vendor Blind Code Review -> Quota-Failover** engineering team across **WSL2 (Ubuntu), Linux, macOS, and Windows PowerShell**.
 
 Instead of letting a single LLM write and review its own code—or stalling mid-feature when a subscription hits rate limits—`ai-teams` routes planning, unattended coding, independent cross-model code review, and interrupted-run recovery across accounts and vendors with one drop-in install command.
 
 - **Account A (Desktop App, Gemini 4 Neon — Planner & Coordinator):** Drives human conversation, native codebase planning (direct chat or `/plan` writing `.agents/plans/*.md`), MCP orchestration, double-blind deduplication, and final summaries.
-- **Claude Code CLI (`claude_execute*` / `claude_verify` — Primary Executor & Major-Change Secondary Auditor):** Unattended implementation (`Sonnet 5.5` or third-party Anthropic-compatible endpoints such as DeepSeek `deepseek-flash[1m]` / `deepseek-v4-pro[1m]`) on a warm `"workspace"` session, plus parallel read-only `claude_verify` (`opus`) on major/milestone/high-risk changes and automatic primary-audit fallback if `agy` is unavailable.
+- **Claude Code CLI (`claude_execute*` / `claude_verify` — Primary Executor & Major-Change Secondary Auditor):** Unattended implementation (`sonnet` -> `Sonnet 5.5`) on a warm `"workspace"` session, plus parallel read-only `claude_verify` (`opus` -> `Opus 5.5`) on major/milestone/high-risk changes and automatic primary-audit fallback if `agy` is unavailable.
 - **Account B (`agy` CLI via MCP `agy_*` — Primary Blind Auditor, Tier-2 Fallback Executor & Optional Planner):** Runs routine primary cross-vendor blind auditing via `agy_verify` (`AGY_VERIFY_MODEL="gemini-4-carbon-high"`), provides **incremental Account B fallback execution** via `agy_execute` (`AGY_EXECUTE_MODEL="gemini-4-hydrogen-xhigh"`) when Claude hits token/plan limits or outages without spending Account A quota, and offers optional on-demand `agy_plan` offloading for huge repository scans.
 
 > **What's New in v2.5.2:** Fixed headless read-only shell checks in `agy_verify` / `agy_plan`, raised Claude turn budgets (`40` / `25`) with `error_max_turns` resume caching, enabled zero-`__pycache__` MCP startup (`python3 -B`), and tightened verifier anti-fabrication guardrails — [see full release notes](#version-evolution--roadmap).
@@ -47,7 +47,7 @@ Instead of letting a single LLM write and review its own code—or stalling mid-
 
 ### 30-Second Quick Start
 
-**Prerequisites:** Python 3.9+, Git, Claude Code CLI (`claude`, or an Anthropic-compatible endpoint such as DeepSeek), and the Google Antigravity Desktop App + `agy` CLI (`WSL2` / Linux / macOS; Windows PowerShell supports the full Claude workflow).
+**Prerequisites:** Python 3.9+, Git, Claude Code CLI (`claude`), and the Google Antigravity Desktop App + `agy` CLI (`WSL2` / Linux / macOS; Windows PowerShell supports the full Claude workflow).
 
 ```bash
 # WSL2 / Linux / macOS — install into your project, switch into it, then run zero-cost preflight checks
@@ -99,7 +99,7 @@ flowchart LR
 
 - **Account A (Desktop App):** Handles native codebase planning, fluent human-in-the-loop alignment, MCP orchestration, double-blind deduplication, and browser UI verification.
 - **Account B (`agy` CLI):** Absorbs **routine primary cross-vendor blind auditing** via `agy_verify` (default `AGY_VERIFY_MODEL="gemini-4-carbon-high"`), **Tier-2 fallback execution** via `agy_execute` (default `AGY_EXECUTE_MODEL="gemini-4-hydrogen-xhigh"`, omitting `--mode` and keeping `AGY_EFFORT=""` because `agy 1.5.18` model slugs already encode reasoning tiers such as `-high`/`-xhigh`), plus **optional on-demand `agy_plan`** offloading for huge repo scans.
-- **Local `claude` CLI:** Primary unattended code executor (`sonnet`) and parallel secondary double-blind auditor (`opus`) on major/milestone/high-risk changes (as well as primary audit fallback if `agy` is down) — compatible with both official Claude subscriptions and Anthropic-compatible endpoints such as DeepSeek.
+- **Local `claude` CLI:** Primary unattended code executor (`sonnet`) and parallel secondary double-blind auditor (`opus`) on major/milestone/high-risk changes (as well as primary audit fallback if `agy` is down).
 
 #### 2. Optional `agy_plan` Offload: Clarify-Resume Loop & Safe Host Persistence
 
@@ -291,11 +291,11 @@ All rules (`GEMINI.md`), custom agent definitions (`.agents/agents/*.md`), Pytho
 | :--- | :--- | :--- | :--- |
 | **1. Primary Planning & Coordinator** | `GEMINI.md` / Main Session | Account A (`Gemini 4 Neon`) | Native Desktop App planning, clarification, MCP & audit synthesis |
 | **1. Optional Plan Offload** | `agy_plan` (MCP) / `.agents/scripts/agy-exec.sh` | Account B (`agy` settings.json or `AGY_PLAN_MODEL`) | On-demand `agy --mode plan --sandbox` for huge repo scans |
-| **2. Primary Execution** | `claude_execute*` / `claude-executor.md` | Local `claude` (`sonnet` -> Sonnet 5.5 or DeepSeek Flash) | Headless Claude CLI (warm `"workspace"` session + drift) |
+| **2. Primary Execution** | `claude_execute*` / `claude-executor.md` | Local `claude` (`sonnet` -> Sonnet 5.5) | Headless Claude CLI (warm `"workspace"` session + drift) |
 | **2. Tier-2 Fallback Execution** | `agy_execute` (MCP) / `.agents/scripts/agy-exec.sh --execute` | Account B (`AGY_EXECUTE_MODEL=gemini-4-hydrogen-xhigh`) | Incremental recovery on Claude limit (`"agy:workspace"` + Write Lock) |
 | **2. Tier-3 Fallback Execution** | `hydrogen-executor.md` | Account A (`flash`) | Gemini 4 Hydrogen (only if BOTH `claude` and `agy` fail) |
 | **3. Primary Blind Audit** | `agy_verify` (MCP) / `.agents/scripts/agy-exec.sh --verify` | Account B (`AGY_VERIFY_MODEL=gemini-4-carbon-high`) | Fresh read-only `agy --mode plan` (`diff_scope="last_run"`, Read Lock) |
-| **3. Secondary Parallel / Agy Fallback** | `claude_verify` / `opus-verifier.md` | Local `claude` (`opus` -> Opus 5.5 or DeepSeek v4 Pro) | Fresh read-only Claude CLI (parallel on major changes; primary if `agy` down) |
+| **3. Secondary Parallel / Agy Fallback** | `claude_verify` / `opus-verifier.md` | Local `claude` (`opus` -> Opus 5.5) | Fresh read-only Claude CLI (parallel on major changes; primary if `agy` down) |
 | **3. UI / Dual-Outage Audit** | `carbon-verifier.md` | Account A (`pro`) | Gemini 4 Carbon (interactive browser UI or dual CLI outage) |
 
 | MCP Tool | When to Use | Core Behavior |
@@ -305,7 +305,7 @@ All rules (`GEMINI.md`), custom agent definitions (`.agents/agents/*.md`), Pytho
 | `claude_execute_start` | Heavy edits (`npm install`, bulk codegen) | Starts asynchronously (`1800s` max, `900s` default), returns `job_id` |
 | `claude_execute_status` | Poll async jobs | Polls any async job from `claude_execute_start`, `agy_plan`, `agy_execute`, or `agy_verify` (`async_mode=true`) |
 | `claude_execute_cancel` | Abort active jobs | Cancels any Claude or Agy job, kills child process tree, releases RWLock |
-| `claude_verify` | Parallel secondary audit / Agy fallback | Shared read lock; fresh Opus/DeepSeek audit on major/high-risk changes (`diff_scope`: `last_run` or `workspace`); source `claude` |
+| `claude_verify` | Parallel secondary audit / Agy fallback | Shared read lock; fresh Opus audit on major/high-risk changes (`diff_scope`: `last_run` or `workspace`); source `claude` |
 | `claude_handoff` | Agent switch / recovery / search | Zero-LLM read-only UTF-8 Markdown packet (`continue` incl. `Interrupted Run Recovery`, `fix_review`, `new_plan`) + L1/L2/L3 search |
 | `agy_healthcheck` | Zero-cost Agy CLI preflight | Checks `agy` binary, `agy --version`, `~/.gemini/antigravity-cli/settings.json`, verify/execute/plan defaults & workspace state |
 | `agy_plan` | On-demand Account B plan offload | Shared read lock; warm `planner:workspace` (`NEED_CLARIFICATION` / `READY` / `BLOCKED`), safe `.agents/plans/` write on `READY`, `async_mode` option |
@@ -406,12 +406,12 @@ All rules (`GEMINI.md`), custom agent definitions (`.agents/agents/*.md`), Pytho
 
 ## ai-teams 中文指南：Google Antigravity + Claude Code 多智能体协同开发与跨厂商双盲代码审查工作流
 
-**`ai-teams`** 是一个**零外部依赖的 Model Context Protocol (MCP) 服务器、`GEMINI.md` 规则套件与多智能体编程工作流**，将 **Google Antigravity IDE（`agy` CLI）**、**Anthropic Claude Code CLI（`claude`）** 以及 **DeepSeek / OpenRouter / LiteLLM 等 Anthropic 兼容接口**编排为一支自动化的 **规划 -> 执行 -> 跨厂商双盲代码审查 -> 限流自动切换** 工程团队，原生覆盖 **WSL2 (Ubuntu) / Linux / macOS / Windows PowerShell**。
+**`ai-teams`** 是一个**零外部依赖的 Model Context Protocol (MCP) 服务器、`GEMINI.md` 规则套件与多智能体编程工作流**，将 **Google Antigravity IDE（`agy` CLI）** 与 **Anthropic Claude Code CLI（`claude`）** 编排为一支自动化的 **规划 -> 执行 -> 跨厂商双盲代码审查 -> 限流自动切换** 工程团队，原生覆盖 **WSL2 (Ubuntu) / Linux / macOS / Windows PowerShell**。
 
 它不再让同一个大模型既写代码又给自己打分，也不会因订阅限流而让功能开发半途停摆——`ai-teams` 用一条开箱即用的安装命令，把需求规划、无人值守编码、独立的跨模型代码审查与中断任务的断点增量续接，跨账号、跨厂商地自动路由。
 
 - **账号 A（Desktop App · Gemini 4 Neon 主规划官 + 协调官）：** 直接负责高质量人机对话、原生规划与方案落盘（`.agents/plans/*.md`）、MCP 编排、双盲结论合并去重与最终汇总。
-- **本地 `claude` CLI（`claude_execute*` / `claude_verify` · 默认执行官 + 重大改动二检盲审官）：** 无论使用官方 Claude 订阅还是 DeepSeek（`deepseek-flash[1m]` / `deepseek-v4-pro[1m]`）等第三方兼容网关，都在 `"workspace"` 热会话上无人值守写代码，并在重大改动/里程碑/高危变更时与 `agy_verify` 并行运行 `opus` 二检盲审（同时在 `agy` 不可用时自动兜底主审）。
+- **本地 `claude` CLI（`claude_execute*` / `claude_verify` · 默认执行官 + 重大改动二检盲审官）：** 默认使用 `sonnet`（`Sonnet 5.5`）在 `"workspace"` 热会话上无人值守写代码，并在重大改动/里程碑/高危变更时与 `agy_verify` 并行运行 `opus`（`Opus 5.5`）二检盲审（同时在 `agy` 不可用时自动兜底主审）。
 - **账号 B（本地 `agy` CLI · MCP `agy_*` 默认跨厂商一检 + Tier-2 兜底执行 + 按需规划）：** 日常每次迭代默认通过 `agy_verify`（`gemini-4-carbon-high`）完成跨厂商主盲审；当 Claude 触及额度/限流或故障时通过 **`agy_execute`**（默认 `gemini-4-hydrogen-xhigh`）从断点的磁盘现场**增量接续完成**（零消耗账号 A 额度）；仅在超大仓库扫描时按需调用 `agy_plan`。
 
 > **v2.5.2 核心更新：** 修复 `agy_verify` / `agy_plan` 无头只读 Shell 校验被自动拒绝的问题，提升 Claude 回合预算（`40` / `25`）并在 `error_max_turns` 时缓存 `session_id` 以支持断点续接，启用零 `__pycache__` 的 MCP 启动（`python3 -B`），并强化验证器防虚报护栏 —— [查看完整发布说明](#版本演进与后续规划)。
@@ -442,7 +442,7 @@ All rules (`GEMINI.md`), custom agent definitions (`.agents/agents/*.md`), Pytho
 
 ### 30 秒快速上手
 
-**前置条件：** Python 3.9+、Git、Claude Code CLI（`claude`，或 DeepSeek 等 Anthropic 兼容端点），以及 Google Antigravity 桌面端 + `agy` CLI（`WSL2` / Linux / macOS；Windows PowerShell 支持完整的 Claude 工作流）。
+**前置条件：** Python 3.9+、Git、Claude Code CLI（`claude`），以及 Google Antigravity 桌面端 + `agy` CLI（`WSL2` / Linux / macOS；Windows PowerShell 支持完整的 Claude 工作流）。
 
 ```bash
 # WSL2 / Linux / macOS — 部署并进入目标项目目录，然后执行零消耗预检
@@ -494,7 +494,7 @@ flowchart LR
 
 - **账号 A（Desktop App）：** 专注原生规划、高频流畅人机对齐、MCP 编排、双盲结论汇总与浏览器 UI 验收。
 - **账号 B（`agy` CLI）：** 承担**日常每次增量变更的一检跨厂商盲审**（`agy_verify` 默认 `gemini-4-carbon-high`）、Claude 触及额度限制或故障时的 **Tier-2 兜底执行**（`agy_execute` 默认 `gemini-4-hydrogen-xhigh`；实测 `agy 1.5.18` 模型名已内置档位，因此省略 `--mode` 且保持 `AGY_EFFORT=""`），并在超大仓库需要节省账号 A 额度时按需承担 `agy_plan`。
-- **本地 `claude` CLI：** 默认主力执行写代码（`sonnet`），并在重大改动/高危/里程碑时并行担任 `opus` 二检盲审（或当 `agy` 不可用时无缝顶替主审）——兼容官方订阅与 DeepSeek 等第三方兼容网关，零代码改动互切。
+- **本地 `claude` CLI：** 默认主力执行写代码（`sonnet`），并在重大改动/高危/里程碑时并行担任 `opus` 二检盲审（或当 `agy` 不可用时无缝顶替主审）。
 
 #### 2. 按需规划分担（`agy_plan` 澄清闭环与宿主安全落盘）
 
@@ -686,11 +686,11 @@ Antigravity 内置的 `/swarm` 与 `/teamwork` 属于**平台内、单账号**�
 | :--- | :--- | :--- | :--- |
 | **1. 主规划与协调** | `GEMINI.md` / Desktop 主窗口 | 账号 A（`Gemini 4 Neon`） | 原生规划、人机对话、调度 MCP 与双盲结论汇总 |
 | **1. 按需规划分担** | `agy_plan` / `.agents/scripts/agy-exec.sh` | 账号 B（读 `agy` settings.json 或 `AGY_PLAN_MODEL`） | 按需运行 `agy --mode plan --sandbox` 承担超大仓库规划 |
-| **2. 默认执行** | `claude_execute*` / `claude-executor.md` | 本地 `claude`（`sonnet` -> Sonnet 5.5 或 DeepSeek Flash） | 无确认写代码（`workspace` 热会话 + 外部漂移感知） |
+| **2. 默认执行** | `claude_execute*` / `claude-executor.md` | 本地 `claude`（`sonnet` -> Sonnet 5.5） | 无确认写代码（`workspace` 热会话 + 外部漂移感知） |
 | **2. Tier-2 兜底执行** | `agy_execute` / `.agents/scripts/agy-exec.sh --execute` | 账号 B（`AGY_EXECUTE_MODEL=gemini-4-hydrogen-xhigh`） | Claude 触及限流/故障时从断点**增量接续**（`"agy:workspace"` + 写锁） |
 | **2. Tier-3 兜底执行** | `hydrogen-executor.md` | 账号 A（`flash`） | Gemini 4 Hydrogen（仅当 `claude` 与 `agy` 双离线时启用） |
 | **3. 一检主盲审** | `agy_verify` / `.agents/scripts/agy-exec.sh --verify` | 账号 B（`AGY_VERIFY_MODEL=gemini-4-carbon-high`） | 日常单轮跨厂商只读盲审（共享读锁，来源 `agy`） |
-| **3. 二检并行 / 兜底** | `claude_verify` / `opus-verifier.md` | 本地 `claude`（`opus` -> Opus 5.5 或 DeepSeek v4 Pro） | 重大改动并行独立二检盲审；`agy` 不可用时顶替一检（来源 `claude`） |
+| **3. 二检并行 / 兜底** | `claude_verify` / `opus-verifier.md` | 本地 `claude`（`opus` -> Opus 5.5） | 重大改动并行独立二检盲审；`agy` 不可用时顶替一检（来源 `claude`） |
 | **3. UI / 双离线兜底** | `carbon-verifier.md` | 账号 A（`pro`） | 浏览器 UI 实测或双 CLI 均故障时的降级验收 |
 
 | MCP 工具 | 适用场景 | 核心机制 |
@@ -700,7 +700,7 @@ Antigravity 内置的 `/swarm` 与 `/teamwork` 属于**平台内、单账号**�
 | `claude_execute_start` | 重型长耗时任务 | 异步后台启动（最长 `1800s`），返回 `job_id` |
 | `claude_execute_status` | 长轮询异步进度 | 统一查询 `claude_execute_start` 及 `agy_plan` / `agy_execute` / `agy_verify`（`async_mode=true`） |
 | `claude_execute_cancel` | 中止活跃任务 | 整树强杀 Claude 或 Agy 子进程并释放 RWLock |
-| `claude_verify` | 重大改动二检 / `agy` 降级兜底 | 共享读锁；全新只读 Opus/DeepSeek 审计（`diff_scope`: `last_run` / `workspace`）；来源 `claude` |
+| `claude_verify` | 重大改动二检 / `agy` 降级兜底 | 共享读锁；全新只读 Opus 审计（`diff_scope`: `last_run` / `workspace`）；来源 `claude` |
 | `claude_handoff` | 跨代理交接 / 中断恢复 / 检索 | 零 LLM 只读生成 UTF-8 交接包（`continue` 含 `Interrupted Run Recovery`、`fix_review`、`new_plan`）+ L1/L2/L3 检索 |
 | `agy_healthcheck` | Agy CLI 零消耗预检 | 检查 `agy` 路径、版本、`~/.gemini/antigravity-cli/settings.json`、一检/兜底执行/规划默认配置与工作区状态 |
 | `agy_plan` | 账号 B 按需只读规划分担 | 共享读锁；热会话 `planner:workspace`；`NEED_CLARIFICATION` / `READY` / `BLOCKED`；宿主安全写入 `save_plan_file`；支持 `async_mode=true` |
@@ -797,4 +797,4 @@ Antigravity 内置的 `/swarm` 与 `/teamwork` 属于**平台内、单账号**�
 
 ---
 
-**Topics / 关键词：** `Google Antigravity` · `Antigravity IDE` · `Antigravity CLI (agy)` · `Claude Code CLI` · `Model Context Protocol (MCP Server)` · `GEMINI.md` · `Multi-Agent Coding Workflow` · `Agentic Coding` · `Cross-Vendor Code Review` · `Double-Blind AI Verification` · `Anthropic Claude (Sonnet / Opus)` · `Google Gemini` · `DeepSeek` · `Quota Failover & Session Handoff` · `WSL2 / Linux / macOS / PowerShell` · `多智能体编程` · `AI 编程团队` · `跨模型双盲代码审查` · `MCP 服务器插件`
+**Topics / 关键词：** `Google Antigravity` · `Antigravity IDE` · `Antigravity CLI (agy)` · `Claude Code CLI` · `Model Context Protocol (MCP Server)` · `GEMINI.md` · `Multi-Agent Coding Workflow` · `Agentic Coding` · `Cross-Vendor Code Review` · `Double-Blind AI Verification` · `Anthropic Claude (Sonnet / Opus)` · `Google Gemini` · `Quota Failover & Session Handoff` · `WSL2 / Linux / macOS / PowerShell` · `多智能体编程` · `AI 编程团队` · `跨模型双盲代码审查` · `MCP 服务器插件`
