@@ -149,11 +149,11 @@ Rollback stays strictly **CLI-only** (never an MCP tool): requires Git repo root
 | Task Class | Planner & Format | Executor & Session Policy | Verifier Policy |
 | :--- | :--- | :--- | :--- |
 | **Tiny 1-2 line wording fix** | Skip planner or minimal check | Direct main-session edit (or `claude_execute`) | Quick syntax/build check |
-| **Small incremental update** | **Desktop App Neon** -> 2-5 line delta plan (no file needed) | **`claude_execute`** (`session_key="workspace"`, `session_mode="auto"`) | **`agy_verify`** (`gemini-4-carbon-high`, `diff_scope="last_run"`) |
-| **Multi-step feature** | **Desktop App Neon** (`.agents/plans/<nn>-<topic>.md`) or optional `agy_plan` offload | **`claude_execute`** / `claude_execute_start` (`plan_file=...`) | **`agy_verify`** per step (`last_run`), parallel **`claude_verify`** (`opus`) at milestone (`workspace`) |
-| **Ambiguous requirements** | **Desktop App Neon** asks <= 3 questions directly (or `agy_plan` `NEED_CLARIFICATION`) | Wait for user confirmation & approval | Tiered per risk |
+| **Small incremental update** | **Antigravity Neon** -> 2-5 line delta plan (no file needed) | **`claude_execute`** (`session_key="workspace"`, `session_mode="auto"`) | **`agy_verify`** (`gemini-4-carbon-high`, `diff_scope="last_run"`) |
+| **Multi-step feature** | **Antigravity Neon** (`.agents/plans/<nn>-<topic>.md`) or optional `agy_plan` offload | **`claude_execute`** / `claude_execute_start` (`plan_file=...`) | **`agy_verify`** per step (`last_run`), parallel **`claude_verify`** (`opus`) at milestone (`workspace`) |
+| **Ambiguous requirements** | **Antigravity Neon** asks <= 3 questions directly (or `agy_plan` `NEED_CLARIFICATION`) | Wait for user confirmation & approval | Tiered per risk |
 | **Fix round after `FAIL`** | Reference active `open_issues_by_source` | **`claude_execute`** (or `agy_execute` if limited, `session_mode="resume"`, max 3 rounds) | Re-verify failing source(s) (`agy_verify` / `claude_verify`) |
-| **Major / high-risk / pre-commit / PR** | **Desktop App Neon** (`STATUS: READY`) + security DoD | **`claude_execute`** | **Parallel double-blind:** `agy_verify` (`carbon-high` or `neon-xhigh`) + `claude_verify` (`opus`, `diff_scope="workspace"`) |
+| **Major / high-risk / pre-commit / PR** | **Antigravity Neon** (`STATUS: READY`) + security DoD | **`claude_execute`** | **Parallel double-blind:** `agy_verify` (`carbon-high` or `neon-xhigh`) + `claude_verify` (`opus`, `diff_scope="workspace"`) |
 | **Claude quota limit / dual outage / UI** | Native Neon / `claude_handoff(mode="continue")` | **Tier-2:** **`agy_execute`** (`gemini-4-hydrogen-xhigh`); **Tier-3:** `hydrogen-executor` | `diff_scope="workspace"` after cross-executor recovery; `claude_verify` / **`carbon-verifier`** on outage/UI |
 
 #### Dual-Account Relay Sequence
@@ -544,11 +544,11 @@ flowchart LR
 | 任务类型 | 规划侧策略 | 执行与会话策略 | 验收策略 |
 | :--- | :--- | :--- | :--- |
 | **极小 1-2 行文字调整** | 无需复杂规划 | 主界面直接小改 | 快速语法检查 |
-| **小步增量更新** | **Desktop App Neon** 输出 2-5 行 Delta Plan（不写文件） | **`claude_execute`**（默认 `workspace` 热会话 + 自动外部漂移） | **`agy_verify`**（`gemini-4-carbon-high`，`diff_scope="last_run"`） |
-| **中型 / 多步骤需求** | **Desktop App Neon**（写入 `.agents/plans/<nn>-<topic>.md`）或按需 `agy_plan` | **`claude_execute`** / `claude_execute_start`（传 `plan_file`） | 单步 `agy_verify`，里程碑并行 **`agy_verify` + `claude_verify`（`opus`）** |
-| **需求存在歧义** | **Desktop App Neon** 直接提 <= 3 个澄清问题（或按需 `agy_plan`） | 等确认并批准后再执行 | 按分级执行 |
+| **小步增量更新** | **Antigravity Neon** 输出 2-5 行 Delta Plan（不写文件） | **`claude_execute`**（默认 `workspace` 热会话 + 自动外部漂移） | **`agy_verify`**（`gemini-4-carbon-high`，`diff_scope="last_run"`） |
+| **中型 / 多步骤需求** | **Antigravity Neon**（写入 `.agents/plans/<nn>-<topic>.md`）或按需 `agy_plan` | **`claude_execute`** / `claude_execute_start`（传 `plan_file`） | 单步 `agy_verify`，里程碑并行 **`agy_verify` + `claude_verify`（`opus`）** |
+| **需求存在歧义** | **Antigravity Neon** 直接提 <= 3 个澄清问题（或按需 `agy_plan`） | 等确认并批准后再执行 | 按分级执行 |
 | **盲审打回修 Bug** | 针对 `open_issues_by_source` 给出修复指令 | **`claude_execute`**（或限流时用 `agy_execute`，`session_mode="resume"`，最多 3 轮） | 重跑对应打回方校验 |
-| **重大 / 高危 / 提交 / PR** | **Desktop App Neon**（写清安全/迁移 DoD） | **`claude_execute`** | **并行双盲：** `agy_verify`（`carbon-high` 或 `neon-xhigh`）+ `claude_verify`（`opus`，`diff_scope="workspace"`） |
+| **重大 / 高危 / 提交 / PR** | **Antigravity Neon**（写清安全/迁移 DoD） | **`claude_execute`** | **并行双盲：** `agy_verify`（`carbon-high` 或 `neon-xhigh`）+ `claude_verify`（`opus`，`diff_scope="workspace"`） |
 | **Claude 限流 / 双离线 / UI** | 原生 Neon / `claude_handoff(mode="continue")` | **Tier-2：** **`agy_execute`**（`gemini-4-hydrogen-xhigh`）；**Tier-3：** `hydrogen-executor` | 跨执行器恢复后用 `diff_scope="workspace"`；无 `agy` 切 `claude_verify`，UI/双离线走 **`carbon-verifier`** |
 
 #### 双账号多引擎接力时序图
