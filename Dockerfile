@@ -5,7 +5,7 @@ LABEL org.opencontainers.image.title="ai-teams" \
       org.opencontainers.image.description="Zero-dependency MCP server for cross-vendor blind code review, rate-limit failover, and session handoffs." \
       org.opencontainers.image.source="https://github.com/risingsunabc-byte/ai-teams" \
       org.opencontainers.image.licenses="Apache-2.0" \
-      org.opencontainers.image.version="2.5.2"
+      org.opencontainers.image.version="2.6.0"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

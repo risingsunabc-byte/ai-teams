@@ -2,7 +2,7 @@
 
 # ai-teams — 面向 Antigravity 与 Claude Code 的多智能体协同开发与跨厂商双盲代码审查
 
-![Version](https://img.shields.io/badge/version-v2.5.2-blue)
+![Version](https://img.shields.io/badge/version-v2.6.0-blue)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![MCP](https://img.shields.io/badge/MCP-11_Tools_%C2%B7_JSON--RPC_2.0-6f42c1)
 ![Python 3](https://img.shields.io/badge/Python_3-Zero_Dependencies-2ea44f)
@@ -15,7 +15,7 @@
 
 **`ai-teams`** 是一个**零外部依赖的 Model Context Protocol (MCP) 服务器、`GEMINI.md` 规则套件与多智能体编程工作流**，将 **Google Antigravity IDE（`agy` CLI）** 与 **Anthropic Claude Code CLI（`claude`）** 编排为一支自动化的 **规划 -> 执行 -> 跨厂商双盲代码审查 -> 限流自动切换** 工程团队。一条开箱即用的安装命令，即可在 **macOS、Linux、WSL2（原生 Shell）与 Windows PowerShell** 上把需求规划、无人值守编码、独立的跨模型代码审查与中断任务的断点增量续接，跨账号、跨厂商地自动路由——macOS 与 Linux 均为原生运行，**无需 WSL2**。同一个零依赖服务器也是**通用 MCP 服务器**：可从 Antigravity IDE、Claude Code CLI、Cursor、Windsurf 或纯终端驱动（[接入指南](docs/universal-mcp_zh.md)）。
 
-> **v2.5.2 核心更新：** 修复 `agy_verify` / `agy_plan` 无头只读 Shell 校验被自动拒绝的问题，提升 Claude 回合预算（`40` / `25`）并在 `error_max_turns` 时缓存 `session_id` 以支持断点续接，启用零 `__pycache__` 的 MCP 启动（`python3 -B`），并强化验证器防虚报护栏 —— 详见 [CHANGELOG.md](CHANGELOG.md)。
+> **v2.6.0 核心更新：** 彻底消除 Antigravity `4x` 自定义代理额度倍率消耗（`antigravity-cli#1890`）：退役全部 `.agents/agents/*.md` 自定义代理，改用渐进式 `.agents/skills/`（`fallback-execute`、`fallback-verify`）搭配 `1x` 标准额度的内置 `self`/`research` 子代理；`init-ai-team.*` 在 `--force` / `-Force` 时自动清理旧版自定义代理，非强制升级时也会给出提醒 —— 详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 单模型开发 vs. ai-teams
 
@@ -51,7 +51,7 @@ flowchart LR
     CR -->|读锁共享| OC["Claude CLI (claude_verify 重大改动二检: opus)"]
     AR -.->|读锁共享, 按需| AP["agy CLI 账号 B (agy_plan 规划分担)"]
     AR -.->|STATUS READY 宿主限定写入| P
-    A -.->|UI / 双 CLI 均离线降级| CV["Carbon / Hydrogen (桌面 Tier-3 备用)"]
+    A -.->|UI / 双 CLI 均离线降级| CV["内置 self/research + Skills (桌面 Tier-3 / UI 1x)"]
     CR <-->|临时 GIT_INDEX_FILE 树| G["工作区与 Git 树 (不改动 .git/index)"]
     CR <-->|L1/L2/L3 + last_error + 会话索引| L[".agents/state/ (已 gitignore)"]
     AR <-->|agy:workspace + planner:workspace + 验收| L
@@ -144,7 +144,7 @@ cd "C:\path\to\your-project"
 | [docs/architecture_zh.md](docs/architecture_zh.md) | 运行时并发、核心原理、路由矩阵、接力时序、Swarm / Teamwork 组合玩法与安全护栏 |
 | [docs/mcp-tools_zh.md](docs/mcp-tools_zh.md) | 模型路由、11 个 MCP 工具、`mcp_config.json` 默认值、独立 CLI、初始化升级与启动清单 |
 | [docs/universal-mcp_zh.md](docs/universal-mcp_zh.md) | 任意 MCP 客户端接入指南（Claude Code、Cursor、Windsurf 等） |
-| [CHANGELOG.md](CHANGELOG.md) | 从 v2.0 到 v2.5.2 的全部已交付里程碑与 v2.6+ 规划 |
+| [CHANGELOG.md](CHANGELOG.md) | 从 v2.0 到 v2.6.0 的全部已交付里程碑与 v2.7+ 规划 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 仓库结构、设计原则、本地验证方式与高价值贡献方向 |
 | [README.md](README.md) | English landing page |
 | [docs/architecture.md](docs/architecture.md) | Architecture & internal design (English) |

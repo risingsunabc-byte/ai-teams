@@ -21,7 +21,7 @@
 
 ```text
 PYTHONDONTWRITEBYTECODE=1 python3 -B -c "import pathlib, sys; [compile(pathlib.Path(p).read_bytes(), p, 'exec') for p in sys.argv[1:]]" .agents/plugins/claude-executor/*.py scripts/build_installers.py tests/*.py
-PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_installers.py --check   # add --git-ref HEAD if local .agents/agents/*.md is dirty
+PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_installers.py --check
 PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p "test_*.py" -v
 bash -n scripts/init-ai-team.sh .agents/scripts/claude-exec.sh .agents/scripts/agy-exec.sh
 PYTHONDONTWRITEBYTECODE=1 ./.agents/scripts/claude-exec.sh --healthcheck --workspace .

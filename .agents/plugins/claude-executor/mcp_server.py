@@ -19,7 +19,7 @@ import agy_runner  # noqa: E402
 
 SERVER_INFO = {
     "name": "claude-executor",
-    "version": "2.5.2",
+    "version": "2.6.0",
 }
 
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"

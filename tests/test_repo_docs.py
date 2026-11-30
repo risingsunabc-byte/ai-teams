@@ -368,6 +368,7 @@ class GlamaAndDockerTests(unittest.TestCase):
             "**/*.pyo",
             ".agents/state",
             ".agents/agents",
+            ".agents/skills",
         ):
             self.assertIn(entry, lines, f".dockerignore: missing {entry!r}")
         forbidden = {
@@ -382,6 +383,40 @@ class GlamaAndDockerTests(unittest.TestCase):
             self.assertNotIn(
                 entry, forbidden, f".dockerignore: must not ignore {entry!r}"
             )
+
+
+class ZeroCustomAgentQuotaTests(unittest.TestCase):
+    """Guard the v2.6.0 zero-4x-custom-agent architecture (antigravity-cli#1890)."""
+
+    SKILLS = (
+        (".agents/skills/fallback-execute/SKILL.md", "---\nname: fallback-execute\n"),
+        (".agents/skills/fallback-verify/SKILL.md", "---\nname: fallback-verify\n"),
+    )
+
+    def test_no_custom_agent_definitions(self) -> None:
+        agents_dir = REPO_ROOT / ".agents" / "agents"
+        self.assertFalse(
+            agents_dir.exists(),
+            f"{agents_dir} must not exist (custom agents trigger 4x quota)",
+        )
+
+    def test_fallback_skills_are_ascii_frontmatter(self) -> None:
+        for rel, prefix in self.SKILLS:
+            path = REPO_ROOT / rel
+            self.assertTrue(path.is_file(), f"missing {rel}")
+            text = _read_utf8(path)
+            text.encode("ascii")
+            self.assertNotIn("\t", text, f"{rel}: tabs are not allowed")
+            self.assertTrue(text.startswith(prefix), f"{rel}: invalid frontmatter")
+
+    def test_rules_and_builder_stay_ascii(self) -> None:
+        for rel in ("GEMINI.md", "scripts/build_installers.py"):
+            path = REPO_ROOT / rel
+            self.assertTrue(path.is_file(), f"missing {rel}")
+            text = _read_utf8(path)
+            text.encode("ascii")
+            self.assertNotIn("\t", text, f"{rel}: tabs are not allowed")
+
 
 
 if __name__ == "__main__":

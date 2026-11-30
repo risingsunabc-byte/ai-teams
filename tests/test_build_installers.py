@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import io
 import os
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,10 +17,8 @@ BUILD = REPO_ROOT / "scripts" / "build_installers.py"
 
 SH_MANAGED = [
     "GEMINI.md",
-    ".agents/agents/claude-executor.md",
-    ".agents/agents/hydrogen-executor.md",
-    ".agents/agents/opus-verifier.md",
-    ".agents/agents/carbon-verifier.md",
+    ".agents/skills/fallback-execute/SKILL.md",
+    ".agents/skills/fallback-verify/SKILL.md",
     ".agents/plugins/claude-executor/plugin.json",
     ".agents/plugins/claude-executor/mcp_config.json",
     ".agents/plugins/claude-executor/claude_runner.py",
@@ -34,16 +30,23 @@ SH_MANAGED = [
 
 PS1_MANAGED = [
     "GEMINI.md",
-    ".agents/agents/claude-executor.md",
-    ".agents/agents/hydrogen-executor.md",
-    ".agents/agents/opus-verifier.md",
-    ".agents/agents/carbon-verifier.md",
+    ".agents/skills/fallback-execute/SKILL.md",
+    ".agents/skills/fallback-verify/SKILL.md",
     ".agents/plugins/claude-executor/plugin.json",
     ".agents/plugins/claude-executor/mcp_config.json",
     ".agents/plugins/claude-executor/claude_runner.py",
     ".agents/plugins/claude-executor/agy_runner.py",
     ".agents/plugins/claude-executor/mcp_server.py",
     ".agents/scripts/claude-exec.ps1",
+]
+
+RETIRED_AGENTS = [
+    ".agents/agents/neon-planner.md",
+    ".agents/agents/argon-verifier.md",
+    ".agents/agents/claude-executor.md",
+    ".agents/agents/hydrogen-executor.md",
+    ".agents/agents/opus-verifier.md",
+    ".agents/agents/carbon-verifier.md",
 ]
 
 
@@ -59,17 +62,20 @@ def _run_build(*args: str) -> subprocess.CompletedProcess:
     )
 
 
-def _extract_head_tree(dest: Path) -> None:
-    archive = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "archive", "HEAD"],
-        capture_output=True,
-        check=True,
-    ).stdout
-    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
-        if hasattr(tarfile, "data_filter"):
-            tar.extractall(str(dest), filter="data")
-        else:
-            tar.extractall(str(dest))
+def _copy_managed_tree(dest: Path) -> None:
+    """Copy working-tree managed sources and generated installers into ``dest``.
+
+    ``HEAD`` may still hold a previous release while the working tree carries an
+    uncommitted upgrade, so installer checks must run against the working tree
+    (mirroring CI) instead of a ``git archive HEAD`` snapshot.
+    """
+    managed = sorted(set(SH_MANAGED) | set(PS1_MANAGED))
+    managed += ["scripts/init-ai-team.sh", "scripts/init-ai-team.ps1"]
+    for rel in managed:
+        src = REPO_ROOT / rel
+        dst = dest / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
 
 
 def _git_commit_all(root: Path) -> None:
@@ -88,8 +94,8 @@ def _git_commit_all(root: Path) -> None:
 
 
 class BuildInstallerDriftTests(unittest.TestCase):
-    def test_check_against_repo_head(self) -> None:
-        result = _run_build("--check", "--git-ref", "HEAD")
+    def test_check_against_working_tree(self) -> None:
+        result = _run_build("--check")
         self.assertEqual(
             result.returncode, 0, msg=result.stdout + result.stderr
         )
@@ -99,11 +105,18 @@ class BuildInstallerDriftTests(unittest.TestCase):
     def test_roundtrip_and_drift_detection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _extract_head_tree(root)
+            _copy_managed_tree(root)
             _git_commit_all(root)
 
             check = _run_build("--repo-root", str(root), "--check")
             self.assertEqual(check.returncode, 0, msg=check.stdout + check.stderr)
+
+            head_check = _run_build(
+                "--repo-root", str(root), "--git-ref", "HEAD", "--check"
+            )
+            self.assertEqual(
+                head_check.returncode, 0, msg=head_check.stdout + head_check.stderr
+            )
 
             gemini = root / "GEMINI.md"
             gemini.write_text(
@@ -124,7 +137,7 @@ class BuildInstallerDriftTests(unittest.TestCase):
     def test_sh_delimiter_guard(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _extract_head_tree(root)
+            _copy_managed_tree(root)
             gemini = root / "GEMINI.md"
             gemini.write_text(
                 gemini.read_text(encoding="utf-8")
@@ -138,7 +151,7 @@ class BuildInstallerDriftTests(unittest.TestCase):
     def test_ps1_delimiter_guard(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _extract_head_tree(root)
+            _copy_managed_tree(root)
             gemini = root / "GEMINI.md"
             gemini.write_text(
                 gemini.read_text(encoding="utf-8") + "\n'@\n",
@@ -153,7 +166,7 @@ class BuildInstallerDriftTests(unittest.TestCase):
             self.skipTest("POSIX mode bit not applicable on Windows")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _extract_head_tree(root)
+            _copy_managed_tree(root)
             result = _run_build("--repo-root", str(root))
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
             mode = (root / "scripts" / "init-ai-team.sh").stat().st_mode
@@ -187,6 +200,10 @@ class PosixInstallerTests(unittest.TestCase):
                 self.assertTrue(
                     (target / rel).stat().st_mode & 0o111, f"{rel} must be executable"
                 )
+            self.assertFalse(
+                (target / ".agents" / "agents").exists(),
+                ".agents/agents must not be created",
+            )
             self.assertTrue((target / ".git").is_dir(), "auto git init expected")
             gitignore = (target / ".gitignore").read_text(encoding="utf-8")
             self.assertIn("# >>> ai-teams (managed) >>>", gitignore)
@@ -210,9 +227,7 @@ class PosixInstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "project"
             target.mkdir(parents=True)
-            retired = [
-                ".agents/agents/neon-planner.md",
-                ".agents/agents/argon-verifier.md",
+            retired = RETIRED_AGENTS + [
                 "scripts/claude-exec.sh",
                 "scripts/agy-exec.sh",
             ]
@@ -224,7 +239,32 @@ class PosixInstallerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
             for rel in retired:
                 self.assertFalse((target / rel).exists(), f"{rel} should be removed")
+            self.assertFalse(
+                (target / ".agents" / "agents").exists(),
+                "empty legacy .agents/agents dir removed",
+            )
             self.assertFalse((target / "scripts").exists(), "empty legacy dir removed")
+
+    def test_force_preserves_user_owned_custom_agent_and_non_force_warns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "project"
+            legacy = target / ".agents" / "agents" / "claude-executor.md"
+            legacy.parent.mkdir(parents=True)
+            legacy.write_text("legacy\n", encoding="utf-8")
+
+            warned = self._install(target)
+            self.assertEqual(warned.returncode, 0, msg=warned.stdout + warned.stderr)
+            self.assertIn("[WARN]", warned.stderr)
+            self.assertIn("#1890", warned.stderr)
+            self.assertTrue(legacy.is_file(), "legacy agent must survive non-force run")
+
+            custom = target / ".agents" / "agents" / "user-custom.md"
+            custom.write_text("custom\n", encoding="utf-8")
+            forced = self._install(target, "--force")
+            self.assertEqual(forced.returncode, 0, msg=forced.stdout + forced.stderr)
+            self.assertFalse(legacy.exists(), "legacy custom agent should be removed")
+            self.assertTrue(custom.is_file(), "user-owned custom agent must be preserved")
+            self.assertTrue((target / ".agents" / "agents").is_dir())
 
 
 def _powershell() -> str | None:
@@ -265,6 +305,10 @@ class PowerShellInstallerTests(unittest.TestCase):
                 encoding="utf-8"
             )
             self.assertIn('"command": "python"', config)
+            self.assertFalse(
+                (target / ".agents" / "agents").exists(),
+                ".agents/agents must not be created",
+            )
             self.assertTrue((target / ".git").is_dir())
 
     def test_gitignore_idempotent(self) -> None:
@@ -286,11 +330,7 @@ class PowerShellInstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "project"
             target.mkdir(parents=True)
-            retired = [
-                ".agents/agents/neon-planner.md",
-                ".agents/agents/argon-verifier.md",
-                "scripts/claude-exec.ps1",
-            ]
+            retired = RETIRED_AGENTS + ["scripts/claude-exec.ps1"]
             for rel in retired:
                 path = target / rel
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -299,7 +339,33 @@ class PowerShellInstallerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
             for rel in retired:
                 self.assertFalse((target / rel).exists(), f"{rel} should be removed")
+            self.assertFalse(
+                (target / ".agents" / "agents").exists(),
+                "empty legacy .agents/agents dir removed",
+            )
             self.assertFalse((target / "scripts").exists(), "empty legacy dir removed")
+
+    def test_force_preserves_user_owned_custom_agent_and_non_force_warns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "project"
+            legacy = target / ".agents" / "agents" / "claude-executor.md"
+            legacy.parent.mkdir(parents=True)
+            legacy.write_text("legacy\n", encoding="utf-8")
+
+            warned = self._install(target)
+            self.assertEqual(warned.returncode, 0, msg=warned.stdout + warned.stderr)
+            output = warned.stdout + warned.stderr
+            self.assertIn("Legacy custom agent detected", output)
+            self.assertIn("#1890", output)
+            self.assertTrue(legacy.is_file(), "legacy agent must survive non-force run")
+
+            custom = target / ".agents" / "agents" / "user-custom.md"
+            custom.write_text("custom\n", encoding="utf-8")
+            forced = self._install(target, "-Force")
+            self.assertEqual(forced.returncode, 0, msg=forced.stdout + forced.stderr)
+            self.assertFalse(legacy.exists(), "legacy custom agent should be removed")
+            self.assertTrue(custom.is_file(), "user-owned custom agent must be preserved")
+            self.assertTrue((target / ".agents" / "agents").is_dir())
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ flowchart LR
     CR -->|Shared Read Lock| OC["Claude CLI (claude_verify Secondary: opus)"]
     AR -.->|Shared Read Lock, On-Demand| AP["agy CLI Account B (agy_plan Offload)"]
     AR -.->|STATUS READY Confined Write| P
-    A -.->|UI / Dual-CLI Outage| CV["Carbon / Hydrogen (Desktop Tier-3 Fallbacks)"]
+    A -.->|UI / Dual-CLI Outage| CV["Built-in self/research + Skills (Desktop Tier-3 / UI 1x)"]
     CR <-->|Temp GIT_INDEX_FILE Trees| G["Workspace & Git Trees (No .git/index Mutated)"]
     CR <-->|L1/L2/L3 + last_error + session-index| L[".agents/state/ (Gitignored)"]
     AR <-->|agy:workspace + planner:workspace + verify| L
@@ -39,6 +39,7 @@ flowchart LR
 - **Account A (Desktop App):** Handles native codebase planning, fluent human-in-the-loop alignment, MCP orchestration, double-blind deduplication, and browser UI verification.
 - **Account B (`agy` CLI):** Absorbs **routine primary cross-vendor blind auditing** via `agy_verify` (default `AGY_VERIFY_MODEL="gemini-4-carbon-high"`), **Tier-2 fallback execution** via `agy_execute` (default `AGY_EXECUTE_MODEL="gemini-4-hydrogen-xhigh"`, omitting `--mode` and keeping `AGY_EFFORT=""` because `agy 1.5.18` model slugs already encode reasoning tiers such as `-high`/`-xhigh`), plus **optional on-demand `agy_plan`** offloading for huge repo scans.
 - **Local `claude` CLI:** Primary unattended code executor (`sonnet`) and parallel secondary double-blind auditor (`opus`) on major/milestone/high-risk changes (as well as primary audit fallback if `agy` is down).
+- **Strictly `1x` quota (no custom-agent tax):** `ai-teams` runs entirely on the `1x` Default/Built-in Agents -- `GEMINI.md` rules, progressive `.agents/skills/*`, and `agy -p` without `--agent` -- plus built-in `self`/`research` subagents for isolated Account A context, avoiding the `4x` custom-agent quota multiplier in `agy >= 1.5.17` (`antigravity-cli#1890`).
 
 ### 2. Optional `agy_plan` Offload: Clarify-Resume Loop & Safe Host Persistence
 
@@ -75,7 +76,7 @@ Zero-LLM MCP tool **`claude_handoff`** (strictly read-only; never creates `.agen
   - *Trivial edits* (typos, comments, formatting): skip formal verifier; run quick syntax/build check.
   - *Normal / incremental updates:* **`agy_verify`** (`AGY_VERIFY_MODEL="gemini-4-carbon-high"`, `AGY_EFFORT=""`) with default **`diff_scope: "last_run"`** (diffs current temp-index tree against `pre_run_tree`, including new untracked files and excluding older pre-existing dirty files; falls back to `"workspace"` if non-git/no checkpoint and returns `resolved_diff_scope`; pass `async_mode=true` for large diffs that could exceed `150s`). This gives automatic cross-vendor auditing without spending Account A quota.
   - *Major changes / milestones / pre-commit / pre-PR / high-risk / user-requested double checks:* Launch **`agy_verify` + `claude_verify` (`opus`) in parallel** under RWLock shared read locks (optionally override `agy_verify(model="gemini-4-neon-xhigh")` when deepest Gemini reasoning is desired), mutually blind (neither sees executor self-reports or the other verifier's report), and deduplicate findings in the main session (Account A). After an interrupted fallback recovery handoff across executors (`claude_execute` -> `agy_execute`), pass `diff_scope="workspace"` so both partial and resumed edits are audited together.
-  - *Outages & browser UI:* If `agy` is unavailable/rate-limited, fall back to **`claude_verify`** (`opus`); delegate interactive browser UI checks or dual-CLI outages to **`carbon-verifier`** directly in Antigravity.
+  - *Outages & browser UI:* If `agy` is unavailable/rate-limited, fall back to **`claude_verify`** (`opus`); for interactive browser UI checks or dual-CLI outages, spawn an isolated Account A built-in subagent (`invoke_subagent(TypeName="self", Model="pro")` for browser UI/sandbox checks or `TypeName="research", Model="pro"` for static read-only audits) following `.agents/skills/fallback-verify/SKILL.md`.
 - **Source-isolated `open_issues_by_source`:** Both `agy_verify` (`source="agy"`) and `claude_verify` (`source="claude"`) **never create `.agents/state/`** on a clean workspace. Only when `.agents/state/` already exists and `read_only_violation` is `False` does host Python update `open_issues_by_source[source]`, rebuild deduplicated `open_issues` (`[agy]` / `[claude]` prefixed whenever both sources have active issues), set `checkpoint.status="done"` only when no active issues remain, and archive `runs/verify-*.md`.
 
 ### 6. Safe CLI-Only Rollback (`--rollback` / `-Rollback`)
@@ -94,7 +95,7 @@ Rollback stays strictly **CLI-only** (never an MCP tool): requires Git repo root
 | **Ambiguous requirements** | **Antigravity Neon** asks <= 3 questions directly (or `agy_plan` `NEED_CLARIFICATION`) | Wait for user confirmation & approval | Tiered per risk |
 | **Fix round after `FAIL`** | Reference active `open_issues_by_source` | **`claude_execute`** (or `agy_execute` if limited, `session_mode="resume"`, max 3 rounds) | Re-verify failing source(s) (`agy_verify` / `claude_verify`) |
 | **Major / high-risk / pre-commit / PR** | **Antigravity Neon** (`STATUS: READY`) + security DoD | **`claude_execute`** | **Parallel double-blind:** `agy_verify` (`carbon-high` or `neon-xhigh`) + `claude_verify` (`opus`, `diff_scope="workspace"`) |
-| **Claude quota limit / dual outage / UI** | Native Neon / `claude_handoff(mode="continue")` | **Tier-2:** **`agy_execute`** (`gemini-4-hydrogen-xhigh`); **Tier-3:** `hydrogen-executor` | `diff_scope="workspace"` after cross-executor recovery; `claude_verify` / **`carbon-verifier`** on outage/UI |
+| **Claude quota limit / dual outage / UI** | Native Neon / `claude_handoff(mode="continue")` | **Tier-2:** **`agy_execute`** (`gemini-4-hydrogen-xhigh`); **Tier-3:** built-in `self` subagent + `.agents/skills/fallback-execute` | `diff_scope="workspace"` after cross-executor recovery; `claude_verify`; for outage/UI built-in `self`/`research` + `.agents/skills/fallback-verify` |
 
 ### Dual-Account Relay Sequence
 
@@ -189,7 +190,7 @@ Antigravity's built-in `/swarm` and `/teamwork` are **single-account, in-platfor
 
 ## Multilingual Team Support
 
-All rules (`GEMINI.md`), custom agent definitions (`.agents/agents/*.md`), Python modules, and shell/PowerShell wrappers are written in **pure ASCII English** to minimize prompt tokens and avoid locale/encoding hazards. Meanwhile, `GEMINI.md` and every agent prompt enforce a **user-language reply rule**: structured machine tags (`STATUS: READY|NEED_CLARIFICATION|DONE|BLOCKED`, `VERDICT: PASS|FAIL|BLOCKED`) stay in English while explanations match the teammate's language, and runtime `.agents/state/` files preserve UTF-8 multilingual summaries cleanly.
+All rules (`GEMINI.md`), workspace skills (`.agents/skills/*/SKILL.md`), Python modules, and shell/PowerShell wrappers are written in **pure ASCII English** to minimize prompt tokens and avoid locale/encoding hazards. Meanwhile, `GEMINI.md` and every agent prompt enforce a **user-language reply rule**: structured machine tags (`STATUS: READY|NEED_CLARIFICATION|DONE|BLOCKED`, `VERDICT: PASS|FAIL|BLOCKED`) stay in English while explanations match the teammate's language, and runtime `.agents/state/` files preserve UTF-8 multilingual summaries cleanly.
 
 ## Directory Structure
 
@@ -220,11 +221,9 @@ ai-teams/                                        # This repository (docs + tooli
 │   ├── universal-mcp.md                         # Any-client MCP setup: Claude Code, Cursor, Windsurf (English)
 │   └── universal-mcp_zh.md                      # 任意 MCP 客户端接入指南（中文）
 ├── .agents/                                     # Deployed into target projects (managed)
-│   ├── agents/
-│   │   ├── claude-executor.md                   # 1. Claude / Agy Executor Dispatcher (model: flash_lite)
-│   │   ├── hydrogen-executor.md                 #    Tier-3 Account A Hydrogen Fallback (model: flash)
-│   │   ├── opus-verifier.md                     # 2. Agy / Opus Blind Verifier Dispatcher (model: flash)
-│   │   └── carbon-verifier.md                   # 2. Carbon Verifier (UI / outage fallback, model: pro)
+│   ├── skills/
+│   │   ├── fallback-execute/SKILL.md            # Tier-3 Account A built-in self executor runbook (1x)
+│   │   └── fallback-verify/SKILL.md             # Read-only UI / dual-outage audit runbook (1x)
 │   ├── plans/                                   # Optional saved plans (Desktop App or agy_plan save_plan_file)
 │   ├── scripts/                                 # Deployed inside .agents/scripts/ to never collide with repo scripts/
 │   │   ├── claude-exec.sh                       # macOS / Linux / WSL2 Claude execute/verify/handoff/rollback CLI
@@ -239,7 +238,7 @@ ai-teams/                                        # This repository (docs + tooli
 │   │   └── session-index.json                   # Hot session index ('workspace', 'agy:workspace', 'planner:workspace')
 │   └── plugins/
 │       └── claude-executor/
-│           ├── plugin.json                      # Antigravity plugin manifest (v2.5.2)
+│           ├── plugin.json                      # Antigravity plugin manifest (v2.6.0)
 │           ├── mcp_config.json                  # MCP stdio entrypoint (AGY_VERIFY_MODEL + AGY_EXECUTE_MODEL)
 │           ├── claude_runner.py                 # RWLock, git tree checkpoints, L1/L2/L3, Claude runner/verifier
 │           ├── agy_runner.py                    # Account B agy CLI primary verifier, fallback executor & planner
@@ -253,8 +252,8 @@ ai-teams/                                        # This repository (docs + tooli
 │   ├── test_mcp_server.py                       # MCP JSON-RPC initialize/ping/tools list & call tests
 │   └── test_repo_docs.py                        # Markdown links/anchors, Quick Start cd, YAML, gates
 └── scripts/                                     # Repo-only tooling; never copied into target projects
-    ├── init-ai-team.sh                          # macOS / Linux / WSL2 initializer & upgrader (12 files + Git/.gitignore)
-    ├── init-ai-team.ps1                         # Windows PowerShell initializer & upgrader (11 files + Git/.gitignore)
+    ├── init-ai-team.sh                          # macOS / Linux / WSL2 initializer & upgrader (10 files + Git/.gitignore)
+    ├── init-ai-team.ps1                         # Windows PowerShell initializer & upgrader (9 files + Git/.gitignore)
     └── build_installers.py                      # Regenerates both installers from .agents/ + GEMINI.md; --check detects drift
 ```
 

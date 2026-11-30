@@ -2,7 +2,7 @@
 
 # ai-teams — Multi-Agent Coding & Cross-Vendor Blind Code Review for Antigravity & Claude Code
 
-![Version](https://img.shields.io/badge/version-v2.5.2-blue)
+![Version](https://img.shields.io/badge/version-v2.6.0-blue)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![MCP](https://img.shields.io/badge/MCP-11_Tools_%C2%B7_JSON--RPC_2.0-6f42c1)
 ![Python 3](https://img.shields.io/badge/Python_3-Zero_Dependencies-2ea44f)
@@ -15,7 +15,7 @@
 
 **`ai-teams`** is a zero-dependency Model Context Protocol (MCP) server, `GEMINI.md` rule kit, and multi-agent coding workflow that unites **Google Antigravity IDE (`agy` CLI)** with **Anthropic Claude Code CLI (`claude`)** into an automated **Plan -> Execute -> Cross-Vendor Blind Code Review -> Quota-Failover** engineering team. One drop-in command routes planning, unattended coding, independent cross-model review, and interrupted-run recovery across accounts and vendors on **macOS, Linux, WSL2 (native shell), and Windows PowerShell** — macOS and Linux run natively with **no WSL2 required**. The same stdlib server is also a **universal MCP server**: drive it from Antigravity IDE, Claude Code CLI, Cursor, Windsurf, or a plain terminal ([setup guide](docs/universal-mcp.md)).
 
-> **What's New in v2.5.2:** Fixed headless read-only shell checks in `agy_verify` / `agy_plan`, raised Claude turn budgets (`40` / `25`) with `error_max_turns` resume caching, enabled zero-`__pycache__` MCP startup (`python3 -B`), and tightened verifier anti-fabrication guardrails — see [CHANGELOG.md](CHANGELOG.md).
+> **What's New in v2.6.0:** Eliminated the Antigravity `4x` custom-agent quota burn (`antigravity-cli#1890`) by retiring `.agents/agents/*.md` in favor of progressive `.agents/skills/` (`fallback-execute`, `fallback-verify`) paired with `1x` built-in `self`/`research` subagents; `init-ai-team.*` now auto-cleans legacy custom agents on `--force` / `-Force` and warns when they remain on non-force runs — see [CHANGELOG.md](CHANGELOG.md).
 
 ## Single-LLM Coding vs. ai-teams
 
@@ -51,7 +51,7 @@ flowchart LR
     CR -->|Shared Read Lock| OC["Claude CLI (claude_verify Secondary: opus)"]
     AR -.->|Shared Read Lock, On-Demand| AP["agy CLI Account B (agy_plan Offload)"]
     AR -.->|STATUS READY Confined Write| P
-    A -.->|UI / Dual-CLI Outage| CV["Carbon / Hydrogen (Desktop Tier-3 Fallbacks)"]
+    A -.->|UI / Dual-CLI Outage| CV["Built-in self/research + Skills (Desktop Tier-3 / UI 1x)"]
     CR <-->|Temp GIT_INDEX_FILE Trees| G["Workspace & Git Trees (No .git/index Mutated)"]
     CR <-->|L1/L2/L3 + last_error + session-index| L[".agents/state/ (Gitignored)"]
     AR <-->|agy:workspace + planner:workspace + verify| L
@@ -144,7 +144,7 @@ Full schemas, defaults, environment overrides, and CLI flags: **[docs/mcp-tools.
 | [docs/architecture.md](docs/architecture.md) | Runtime concurrency, core mechanisms, routing matrix, relay sequence, Swarm/Teamwork playbooks, guardrails |
 | [docs/mcp-tools.md](docs/mcp-tools.md) | Model routing, all 11 MCP tools, `mcp_config.json` defaults, standalone CLI, init/upgrade, startup checklist |
 | [docs/universal-mcp.md](docs/universal-mcp.md) | Universal MCP setup for Claude Code, Cursor, Windsurf, and any stdio client |
-| [CHANGELOG.md](CHANGELOG.md) | Every delivered milestone from v2.0 through v2.5.2 and the planned v2.6+ roadmap |
+| [CHANGELOG.md](CHANGELOG.md) | Every delivered milestone from v2.0 through v2.6.0 and the planned v2.7+ roadmap |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Repository layout, design principles, local verification, and high-impact contribution areas |
 | [README_zh.md](README_zh.md) | 简体中文 landing page (this page mirrored) |
 | [docs/architecture_zh.md](docs/architecture_zh.md) | 架构与内部机制（中文） |

@@ -10,12 +10,12 @@ Everything you need to run `ai-teams`: which model handles which stage, all 11 M
 | :--- | :--- | :--- | :--- |
 | **1. Primary Planning & Coordinator** | `GEMINI.md` / Main Session | Account A (`Gemini 4 Neon`) | Native Desktop App planning, clarification, MCP & audit synthesis |
 | **1. Optional Plan Offload** | `agy_plan` (MCP) / `.agents/scripts/agy-exec.sh` | Account B (`agy` settings.json or `AGY_PLAN_MODEL`) | On-demand `agy --mode plan --sandbox` for huge repo scans |
-| **2. Primary Execution** | `claude_execute*` / `claude-executor.md` | Local `claude` (`sonnet` -> Sonnet 5.5) | Headless Claude CLI (warm `"workspace"` session + drift) |
+| **2. Primary Execution** | `claude_execute*` / `.agents/scripts/claude-exec.*` | Local `claude` (`sonnet` -> Sonnet 5.5) | Headless Claude CLI (warm `"workspace"` session + drift) |
 | **2. Tier-2 Fallback Execution** | `agy_execute` (MCP) / `.agents/scripts/agy-exec.sh --execute` | Account B (`AGY_EXECUTE_MODEL=gemini-4-hydrogen-xhigh`) | Incremental recovery on Claude limit (`"agy:workspace"` + Write Lock) |
-| **2. Tier-3 Fallback Execution** | `hydrogen-executor.md` | Account A (`flash`) | Gemini 4 Hydrogen (only if BOTH `claude` and `agy` fail) |
+| **2. Tier-3 Fallback Execution** | `.agents/skills/fallback-execute/SKILL.md` | Account A built-in `self` (`flash`, `1x`) | Gemini 4 Hydrogen (only if BOTH `claude` and `agy` fail) |
 | **3. Primary Blind Audit** | `agy_verify` (MCP) / `.agents/scripts/agy-exec.sh --verify` | Account B (`AGY_VERIFY_MODEL=gemini-4-carbon-high`) | Fresh read-only `agy --mode plan` (`diff_scope="last_run"`, Read Lock) |
-| **3. Secondary Parallel / Agy Fallback** | `claude_verify` / `opus-verifier.md` | Local `claude` (`opus` -> Opus 5.5) | Fresh read-only Claude CLI (parallel on major changes; primary if `agy` down) |
-| **3. UI / Dual-Outage Audit** | `carbon-verifier.md` | Account A (`pro`) | Gemini 4 Carbon (interactive browser UI or dual CLI outage) |
+| **3. Secondary Parallel / Agy Fallback** | `claude_verify` / `.agents/scripts/claude-exec.* --verify` | Local `claude` (`opus` -> Opus 5.5) | Fresh read-only Claude CLI (parallel on major changes; primary if `agy` down) |
+| **3. UI / Dual-Outage Audit** | `.agents/skills/fallback-verify/SKILL.md` | Account A built-in `self` / `research` (`pro`, `1x`) | Gemini 4 Carbon (interactive browser UI or dual CLI outage) |
 
 | MCP Tool | When to Use | Core Behavior |
 | :--- | :--- | :--- |
@@ -89,7 +89,7 @@ Copy-paste `.mcp.json` / `.cursor/mcp.json` / `mcpServers` snippets, Windows `py
 ## Initializing & Upgrading Existing Projects
 
 ```bash
-# macOS / Linux / WSL2 — writes 12 managed files into .agents/ + GEMINI.md, adds idempotent .gitignore block, auto runs `git init` if needed
+# macOS / Linux / WSL2 — writes 10 managed files into .agents/ + GEMINI.md, adds idempotent .gitignore block, auto runs `git init` if needed
 ./scripts/init-ai-team.sh /path/to/your-project               # New project (skips existing managed files)
 ./scripts/init-ai-team.sh /path/to/your-project --force       # In-place upgrade + cleanup retired/legacy files (never overwrites user .gitignore or scripts/)
 ./scripts/init-ai-team.sh /path/to/your-project --no-git-init # Skip automatic `git init`
@@ -97,20 +97,20 @@ Copy-paste `.mcp.json` / `.cursor/mcp.json` / `mcpServers` snippets, Windows `py
 ```
 
 ```powershell
-# Windows PowerShell (writes 11 managed files, sets "command": "python", adds idempotent .gitignore block, auto runs `git init`)
+# Windows PowerShell (writes 9 managed files, sets "command": "python", adds idempotent .gitignore block, auto runs `git init`)
 .\scripts\init-ai-team.ps1 -TargetDir "C:\path\to\your-project"
 .\scripts\init-ai-team.ps1 -TargetDir "C:\path\to\your-project" -Force
 .\scripts\init-ai-team.ps1 -TargetDir "C:\path\to\your-project" -NoGitInit
 ```
 
-> Note: Neither initializer creates a root `scripts/` directory in your target project — wrapper scripts live cleanly inside `.agents/scripts/`. Even with `--force` / `-Force`, the managed `.gitignore` block (`# >>> ai-teams (managed) >>>` hiding `.agents/` and `GEMINI.md`) is only appended once without overwriting your existing `.gitignore` rules, retired `.agents/agents/neon-planner.md` / `.agents/agents/argon-verifier.md` and legacy `scripts/claude-exec.*` / `scripts/agy-exec.sh` are cleaned up, and `scripts/` is only removed if completely empty.
+> Note: Neither initializer creates a root `scripts/` directory in your target project — wrapper scripts live cleanly inside `.agents/scripts/`. Even with `--force` / `-Force`, the managed `.gitignore` block (`# >>> ai-teams (managed) >>>` hiding `.agents/` and `GEMINI.md`) is only appended once without overwriting your existing `.gitignore` rules; all 6 retired `.agents/agents/*.md` custom agents plus legacy `scripts/claude-exec.*` / `scripts/agy-exec.sh` are removed (an emptied `.agents/agents` or `scripts` dir is only deleted when completely empty, so your own custom agents are preserved), while non-force runs print a `[WARN]` about the `4x` quota risk (`antigravity-cli#1890`).
 
 ## Startup Checklist (Antigravity Desktop App)
 
 1. Open the project -> left sidebar **Skills & Customizations**:
    - **Rules**: confirm `GEMINI.md` is loaded;
    - **Plugins**: check `~/.gemini` vs workspace plugin loading via MCP Servers (workspace plugins run even when the project Plugins panel shows only `Global` entries);
-   - **Custom Agents**: confirm `claude-executor`, `hydrogen-executor`, `opus-verifier`, and `carbon-verifier` (4 agents) are visible.
+   - **Skills**: confirm `fallback-execute` and `fallback-verify` are available on demand, and under **Custom Agents** confirm no legacy `ai-teams` custom agents remain (everything runs at the `1x` standard quota rate).
 2. Open **Additional Options (...) -> MCP Servers** (refresh/reload window after upgrading) and verify `claude-executor` exposes all **11 tools**: `claude_healthcheck`, `claude_execute`, `claude_execute_start`, `claude_execute_status`, `claude_execute_cancel`, `claude_verify`, `claude_handoff`, `agy_healthcheck`, `agy_plan`, `agy_verify`, `agy_execute`.
 3. Select standalone **Gemini 4 Neon** in Account A's model picker, verify `claude_healthcheck` (`default_effort: "high"`, `default_verify_effort: "high"`) and `agy_healthcheck` (`ok: true`, `default_verify_model: "gemini-4-carbon-high"`, `default_execute_model: "gemini-4-hydrogen-xhigh"`), and start coding!
 

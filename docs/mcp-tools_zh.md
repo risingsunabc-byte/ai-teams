@@ -10,12 +10,12 @@
 | :--- | :--- | :--- | :--- |
 | **1. 主规划与协调** | `GEMINI.md` / Desktop 主窗口 | 账号 A（`Gemini 4 Neon`） | 原生规划、人机对话、调度 MCP 与双盲结论汇总 |
 | **1. 按需规划分担** | `agy_plan` / `.agents/scripts/agy-exec.sh` | 账号 B（读 `agy` settings.json 或 `AGY_PLAN_MODEL`） | 按需运行 `agy --mode plan --sandbox` 承担超大仓库规划 |
-| **2. 默认执行** | `claude_execute*` / `claude-executor.md` | 本地 `claude`（`sonnet` -> Sonnet 5.5） | 无确认写代码（`workspace` 热会话 + 外部漂移感知） |
+| **2. 默认执行** | `claude_execute*` / `.agents/scripts/claude-exec.*` | 本地 `claude`（`sonnet` -> Sonnet 5.5） | 无确认写代码（`workspace` 热会话 + 外部漂移感知） |
 | **2. Tier-2 兜底执行** | `agy_execute` / `.agents/scripts/agy-exec.sh --execute` | 账号 B（`AGY_EXECUTE_MODEL=gemini-4-hydrogen-xhigh`） | Claude 触及限流/故障时从断点**增量接续**（`"agy:workspace"` + 写锁） |
-| **2. Tier-3 兜底执行** | `hydrogen-executor.md` | 账号 A（`flash`） | Gemini 4 Hydrogen（仅当 `claude` 与 `agy` 双离线时启用） |
+| **2. Tier-3 兜底执行** | `.agents/skills/fallback-execute/SKILL.md` | 账号 A 内置 `self`（`flash`，`1x`） | Gemini 4 Hydrogen（仅当 `claude` 与 `agy` 双离线时启用） |
 | **3. 一检主盲审** | `agy_verify` / `.agents/scripts/agy-exec.sh --verify` | 账号 B（`AGY_VERIFY_MODEL=gemini-4-carbon-high`） | 日常单轮跨厂商只读盲审（共享读锁，来源 `agy`） |
-| **3. 二检并行 / 兜底** | `claude_verify` / `opus-verifier.md` | 本地 `claude`（`opus` -> Opus 5.5） | 重大改动并行独立二检盲审；`agy` 不可用时顶替一检（来源 `claude`） |
-| **3. UI / 双离线兜底** | `carbon-verifier.md` | 账号 A（`pro`） | 浏览器 UI 实测或双 CLI 均故障时的降级验收 |
+| **3. 二检并行 / 兜底** | `claude_verify` / `.agents/scripts/claude-exec.* --verify` | 本地 `claude`（`opus` -> Opus 5.5） | 重大改动并行独立二检盲审；`agy` 不可用时顶替一检（来源 `claude`） |
+| **3. UI / 双离线兜底** | `.agents/skills/fallback-verify/SKILL.md` | 账号 A 内置 `self` / `research`（`pro`，`1x`） | 浏览器 UI 实测或双 CLI 均故障时的降级验收 |
 
 | MCP 工具 | 适用场景 | 核心机制 |
 | :--- | :--- | :--- |
@@ -89,7 +89,7 @@ claude mcp add ai-teams -- python3 -B /abs/path/to/your-project/.agents/plugins/
 ## 初始化新项目或一键升级已有项目
 
 ```bash
-# macOS / Linux / WSL2（原生 Shell）—— 自动部署 12 个受管文件到 .agents/ 与 GEMINI.md，幂等维护 .gitignore，非 Git 目录自动 `git init`
+# macOS / Linux / WSL2（原生 Shell）—— 自动部署 10 个受管文件到 .agents/ 与 GEMINI.md，幂等维护 .gitignore，非 Git 目录自动 `git init`
 ./scripts/init-ai-team.sh /path/to/your-project               # 新项目初始化（已存在受管文件会跳过）
 ./scripts/init-ai-team.sh /path/to/your-project --force       # 已有项目原地升级并清理旧版遗留文件（绝不覆盖已有 .gitignore 与业务 scripts/）
 ./scripts/init-ai-team.sh /path/to/your-project --no-git-init # 跳过自动 git init
@@ -97,19 +97,19 @@ claude mcp add ai-teams -- python3 -B /abs/path/to/your-project/.agents/plugins/
 ```
 
 ```powershell
-# Windows PowerShell（部署 11 个受管文件、自动设 "command": "python"、维护 .gitignore 并按需 `git init`）
+# Windows PowerShell（部署 9 个受管文件、自动设 "command": "python"、维护 .gitignore 并按需 `git init`）
 .\scripts\init-ai-team.ps1 -TargetDir "C:\path\to\your-project"
 .\scripts\init-ai-team.ps1 -TargetDir "C:\path\to\your-project" -Force
 .\scripts\init-ai-team.ps1 -TargetDir "C:\path\to\your-project" -NoGitInit
 ```
 
-> 说明：初始化脚本绝不会在目标项目根目录新建 `scripts/`，封装脚本统一位于 `.agents/scripts/`；`# >>> ai-teams (managed) >>>`（忽略 `.agents/` 与 `GEMINI.md`）会幂等写入 `.gitignore`，即使加了 `--force` / `-Force` 也绝不覆盖你原有的 `.gitignore` 规则，并会顺带清理已退役的 `.agents/agents/neon-planner.md`、`.agents/agents/argon-verifier.md` 及旧路径 `scripts/claude-exec.*` / `scripts/agy-exec.sh`（仅当 `scripts/` 为空时才移除空目录）。
+> 说明：初始化脚本绝不会在目标项目根目录新建 `scripts/`，封装脚本统一位于 `.agents/scripts/`；`# >>> ai-teams (managed) >>>`（忽略 `.agents/` 与 `GEMINI.md`）会幂等写入 `.gitignore`，即使加了 `--force` / `-Force` 也绝不覆盖你原有的 `.gitignore` 规则，并会清理全部 6 个已退役的 `.agents/agents/*.md` 自定义代理以及旧路径 `scripts/claude-exec.*` / `scripts/agy-exec.sh`（仅当 `.agents/agents` 或 `scripts/` 完全为空时才移除空目录，从而保留你自己的自定义代理）；非强制升级时会打印 `[WARN]` 提醒 `4x` 额度风险（`antigravity-cli#1890`）。
 
 ## 启动后验证 Checklist（Antigravity Desktop App）
 
 1. 打开项目 -> 左侧栏 **Skills & Customizations**：
    - **Rules** 下确认已加载 `GEMINI.md`；
-   - **Custom Agents** 下确认可见 `claude-executor`、`hydrogen-executor`、`opus-verifier`、`carbon-verifier`（共 4 个代理）。
+   - **Skills** 下确认可按需使用 `fallback-execute` 与 `fallback-verify`，并在 **Custom Agents** 下确认不再残留任何 `ai-teams` 旧版自定义代理（全部以 `1x` 标准额度运行）。
    *(注：Antigravity 的 Plugins 面板通常只展示 `Global` 全局插件，项目工作区插件会在 MCP Servers 后台自动激活。)*
 2. 打开 **Additional Options (...) -> MCP Servers**（升级旧项目后建议点击刷新或重载窗口），确认 `claude-executor` 已连接并包含全部 **11 个工具**：`claude_healthcheck`、`claude_execute`、`claude_execute_start`、`claude_execute_status`、`claude_execute_cancel`、`claude_verify`、`claude_handoff`、`agy_healthcheck`、`agy_plan`、`agy_verify`、`agy_execute`。
 3. 推荐左下角选 **Gemini 4 Neon**（账号 A），先跑一次 `claude_healthcheck`（确认 `default_effort: "high"`、`default_verify_effort: "high"`）与 `agy_healthcheck`（确认 `ok: true` 且包含 `default_verify_model: "gemini-4-carbon-high"`、`default_execute_model: "gemini-4-hydrogen-xhigh"`），即可直接对话开发！

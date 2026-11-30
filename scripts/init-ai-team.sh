@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Initialize the "Antigravity Neon Plan -> Claude Code / Agy Hydrogen Execute -> Agy Carbon / Claude Opus Blind Verification" workflow (v2.5.2).
+# Initialize the "Antigravity Neon Plan -> Claude Code / Agy Hydrogen Execute -> Agy Carbon / Claude Opus Blind Verification" workflow (v2.6.0).
 # Usage: scripts/init-ai-team.sh [target_dir] [--force|-f] [--no-git-init] [--help|-h]
 set -euo pipefail
 
@@ -21,10 +21,8 @@ Usage: init-ai-team.sh [target_dir] [--force|-f] [--no-git-init] [--help|-h]
 
 Managed files generated:
   GEMINI.md
-  .agents/agents/claude-executor.md
-  .agents/agents/hydrogen-executor.md
-  .agents/agents/opus-verifier.md
-  .agents/agents/carbon-verifier.md
+  .agents/skills/fallback-execute/SKILL.md
+  .agents/skills/fallback-verify/SKILL.md
   .agents/plugins/claude-executor/plugin.json
   .agents/plugins/claude-executor/mcp_config.json
   .agents/plugins/claude-executor/claude_runner.py
@@ -69,7 +67,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 mkdir -p \
-  "$TARGET_DIR/.agents/agents" \
+  "$TARGET_DIR/.agents/skills/fallback-execute" \
+  "$TARGET_DIR/.agents/skills/fallback-verify" \
   "$TARGET_DIR/.agents/plugins/claude-executor" \
   "$TARGET_DIR/.agents/scripts"
 
@@ -82,6 +81,7 @@ write_safe_file() {
     SKIPPED=$((SKIPPED + 1))
     echo "[SKIP] Exists, skipped: $dest (use --force to overwrite)"
   else
+    mkdir -p "$(dirname "$dest")"
     cat > "$dest"
     if [[ "$rel_path" == ".agents/scripts/claude-exec.sh" || "$rel_path" == ".agents/scripts/agy-exec.sh" ]]; then
       chmod +x "$dest"
@@ -141,158 +141,128 @@ ensure_git_repo() {
 write_safe_file 'GEMINI.md' <<'EOF_AI_TEAM_TEMPLATE'
 ## Dual-Account Multi-Engine Relay (WSL Ubuntu): Account A Neon Plan -> Claude Code / Agy Hydrogen Execute -> Agy Carbon High / Claude Opus Blind Audit
 
-This workspace uses a **dual-account, cross-vendor multi-engine relay** optimized for Antigravity on WSL Ubuntu (**v2.5.2**): **Account A (Desktop App, Gemini 4 Neon)** handles human conversation, native planning, MCP orchestration, double-blind deduplication, and final summaries; local **Claude Code CLI** handles primary unattended execution (`claude_execute*`, default `CLAUDE_EFFORT="high"`, `CLAUDE_MAX_TURNS="40"`) and parallel secondary audits on major changes (`claude_verify`, `opus`, default `CLAUDE_VERIFY_EFFORT="high"`, `CLAUDE_VERIFY_MAX_TURNS="25"`); and **Account B (`agy` CLI via MCP `agy_*`)** handles primary cross-vendor blind verification (`agy_verify`, default `gemini-4-carbon-high`), Tier-2 fallback execution on Claude quota/outage (`agy_execute`, default `gemini-4-hydrogen-xhigh`), plus optional on-demand codebase planning offload (`agy_plan`). **These rules take precedence over default verbose workflows:**
+This workspace uses a **dual-account, cross-vendor multi-engine relay** optimized for Antigravity on WSL Ubuntu (**v2.6.0**): **Account A (Desktop App, Gemini 4 Neon)** handles human conversation, native planning, MCP orchestration, double-blind deduplication, and final summaries; local **Claude Code CLI** handles primary unattended execution (`claude_execute*`, default `CLAUDE_EFFORT="high"`, `CLAUDE_MAX_TURNS="40"`) and parallel secondary audits on major changes (`claude_verify`, `opus`, default `CLAUDE_VERIFY_EFFORT="high"`, `CLAUDE_VERIFY_MAX_TURNS="25"`); and **Account B (`agy` CLI via MCP `agy_*`)** handles primary cross-vendor blind verification (`agy_verify`, default `gemini-4-carbon-high`), Tier-2 fallback execution on Claude quota/outage (`agy_execute`, default `gemini-4-hydrogen-xhigh`), plus optional on-demand codebase planning offload (`agy_plan`). **These rules take precedence over default verbose workflows:**
 
 ### 1. Dual-Account Four-Step Relay
 1. **Read-Only Planning (Desktop App Neon default; optional `agy_plan` offload):**
    - Check `.agents/state/workspace-brief.md` (or `claude_handoff(mode="new_plan")`) as needed, clarify key ambiguities (at most 3 targeted questions) before decomposing, and produce either a compact 2-5 line delta plan for small incremental updates or a sequential plan saved under `.agents/plans/<nn>-<topic>.md` for multi-round features. **Never modify business code during planning.**
    - **Optional `agy_plan` offload:** For huge repository scans or conserving Account A quota, delegate read-only planning to **`agy_plan`** (`--mode plan`, warm `planner:workspace`, automatic external drift injection; pass `async_mode=true` and poll with `claude_execute_status` for long scans). When `agy_plan` returns `STATUS: NEED_CLARIFICATION`, relay its questions (at most 3) to the user and resume via `agy_plan(session_mode="resume", ...)` until `STATUS: READY`; host Python writes optional `save_plan_file` strictly under `.agents/plans/` after clean snapshot verification.
-2. **Tiered Implementation Execution (`claude_execute*` -> `agy_execute` -> `hydrogen-executor`):**
-   - **Primary (`claude_execute*` / `claude-executor`):** After user approval, pass the ready plan directly via `claude_execute` (`workspace_dir`, `plan` and/or `plan_file`, `allowed_files`, `verification_commands`) for zero-confirmation execution.
+2. **Tiered Implementation Execution (`claude_execute*` -> `agy_execute` -> built-in `self` + `fallback-execute` skill):**
+   - **Primary (`claude_execute*`):** After user approval, pass the ready plan directly from the main session via `claude_execute` (`workspace_dir`, `plan` and/or `plan_file`, `allowed_files`, `verification_commands`) for zero-confirmation execution.
    - **Fast Small-Update Path:** Tiny 1-2 line wording edits approved explicitly may stay in the main session; small incremental updates call **`claude_execute`** with defaults (`session_key="workspace"`, `session_mode="auto"`) so the warm Claude session and its file context stay hot even across different `plan`/`plan_file` values. The runner auto-injects `External Workspace Changes Since Your Last Turn` (`external_drift_injected`) when files changed outside the session. Use a custom `session_key` or `session_mode="fresh"` only for unrelated big subsystems; use `session_mode="resume"` for verification fix rounds. Rotation after TTL `3600s` or `30` turns injects only L1 plus the latest 2 L2 entries (~3KB).
    - **Heavy tasks (bulk generation, `npm install`, `terraform init`, large builds):** Use asynchronous **`claude_execute_start`** + **`claude_execute_status`** (up to `1800s`) and **`claude_execute_cancel`** to terminate the process tree. If a run stops on `error_max_turns`, its `session_id` stays cached for direct `session_mode="resume"` continuation.
-   - **Tier-2 Account B Fallback (`agy_execute`, default `gemini-4-hydrogen-xhigh`):** When `claude_healthcheck` confirms Claude CLI rate-limit, token/plan quota exhaustion, or outage, call `claude_handoff(mode="continue")` and continue **incrementally from existing partial disk edits** using **`agy_execute`** (`AGY_EXECUTE_MODEL="gemini-4-hydrogen-xhigh"`, `AGY_EFFORT=""`, exclusive RWLock write lock, warm `"agy:workspace"` session; pass `async_mode=true` for large tasks). Both executors share `.agents/state/`, `state.json["last_error"]` (`## Interrupted Run Recovery`), and git tree checkpoints, so Claude automatically sees `agy_execute` edits via external drift once quota recovers. Only fall back to Tier-3 **`hydrogen-executor`** (Account A) if both `claude` and `agy` are unavailable.
+   - **Tier-2 Account B Fallback (`agy_execute`, default `gemini-4-hydrogen-xhigh`):** When `claude_healthcheck` confirms Claude CLI rate-limit, token/plan quota exhaustion, or outage, call `claude_handoff(mode="continue")` and continue **incrementally from existing partial disk edits** using **`agy_execute`** (`AGY_EXECUTE_MODEL="gemini-4-hydrogen-xhigh"`, `AGY_EFFORT=""`, exclusive RWLock write lock, warm `"agy:workspace"` session; pass `async_mode=true` for large tasks). Both executors share `.agents/state/`, `state.json["last_error"]` (`## Interrupted Run Recovery`), and git tree checkpoints, so Claude automatically sees `agy_execute` edits via external drift once quota recovers. Only fall back to Tier-3 Account A built-in subagent `invoke_subagent(TypeName="self", Model="flash")` following `.agents/skills/fallback-execute/SKILL.md` if both `claude` and `agy` are unavailable.
    - **Progressive local state (L1/L2/L3)** under gitignored `.agents/state/`: L1 `state.json` (includes `open_issues_by_source` and `last_error`) + `workspace-brief.md` (<= 2KB UTF-8), L2 `plan-history.md` (latest 10 compact entries), L3 `runs/<run_id>.md` (latest 20 logs), and `session-index.json`. Zero-cost MCP tool **`claude_handoff`** (`mode`: `continue` | `fix_review` | `new_plan`, optional `max_bytes`, `search_query`) builds portable packets before switching executors or reviewing issues. CLI-only `--rollback` (`.agents/scripts/claude-exec.sh --rollback`) restores `pre_run_tree` and invalidates stale sessions; never expose rollback to the LLM.
    - **Lightweight task verification & anti-concurrency:** Frontend/script tasks use browser preview or CLI runtime evidence instead of `using-git-worktrees`. Wait/cancel any active `BUSY` writer before retrying.
-3. **Tiered Cross-Vendor Blind Verification (`agy_verify` primary + parallel `claude_verify` / `carbon-verifier`):**
+3. **Tiered Cross-Vendor Blind Verification (`agy_verify` primary + parallel `claude_verify` / built-in `fallback-verify` skill):**
    - **Tiered triggers:** Trivial edits (typos, comments, formatting) -> skip formal verifier, run quick syntax check; normal incremental updates -> **`agy_verify`** (`AGY_VERIFY_MODEL="gemini-4-carbon-high"`, `AGY_EFFORT=""`, default `diff_scope="last_run"`, `resolved_diff_scope` reported; pass `async_mode=true` if auditing large diffs that could exceed `150s`), providing automatic cross-vendor blind auditing without consuming Account A quota; major changes, milestones, pre-commit, pre-PR, high-risk changes (auth, payment, migration, architecture), or user-requested double checks -> launch **`agy_verify` + `claude_verify` (`opus`, `CLAUDE_VERIFY_EFFORT="high"`, optional per-call `effort`) in parallel** (RWLock shared read locks allow concurrent read-only audits; never share each other's or executor's report before both finish; optionally pass `model="gemini-4-neon-xhigh"` to `agy_verify` when deepest Gemini reasoning is desired), then deduplicate findings in the main session. After an interrupted-run fallback handoff across executors (`claude_execute` -> `agy_execute`), use `diff_scope="workspace"` so all partial + resumed changes are audited together.
-   - **Fallback & browser UI:** If `agy_healthcheck` fails or `agy` is rate-limited, fall back to **`claude_verify`** (`opus`) as primary; use **`carbon-verifier`** (Account A) for interactive browser UI checks or when both local CLIs are unavailable. Use `extra_context` arbitration only to resolve a specific disputed finding.
+   - **Fallback & browser UI:** If `agy_healthcheck` fails or `agy` is rate-limited, fall back to **`claude_verify`** (`opus`) as primary; for interactive browser UI checks or when both local CLIs are unavailable, spawn an isolated Account A built-in subagent (`invoke_subagent(TypeName="self", Model="pro")` for browser UI/sandbox checks or `TypeName="research", Model="pro"` for static read-only audits) following `.agents/skills/fallback-verify/SKILL.md`. Use `extra_context` arbitration only to resolve a specific disputed finding.
    - **Read-only guard & source-isolated state sync:** Both `agy_verify` (`--mode plan --dangerously-skip-permissions [--sandbox]` when `allow_bash=true`) and `claude_verify` run strictly read-only (`read_only_violation: true` triggers immediate failure). Verify never creates `.agents/state/` in a clean workspace; only when `.agents/state/` already exists and no read-only violation occurred does the host record `open_issues_by_source` (`agy` / `claude`) and rebuild `open_issues` + `workspace-brief.md`.
    - **Fix loop:** On `FAIL`, fix via `claude_execute` (or `agy_execute` if Claude is limited) with `session_mode="resume"` on the matching `session_key` and re-verify the failing verifier(s); on `BLOCKED`, stop and report missing items.
 
 ### 2. Quota, Loop & Language Guardrails
 - **Account & quota separation:** Account A (Desktop App Neon) handles native planning, human conversation, UI verification, and summaries; Account B (`agy_verify` with `gemini-4-carbon-high`, fallback `agy_execute` with `gemini-4-hydrogen-xhigh`, plus optional heavy `agy_plan`) absorbs routine cross-vendor audits and fallback execution; local `claude` CLI handles primary execution and major-change parallel Opus audits with project-level `CLAUDE_EFFORT="high"` and `CLAUDE_VERIFY_EFFORT="high"` (override `effort` per call, or set env to `""` to omit `--effort`). Keep `AGY_EFFORT=""` whenever `AGY_*_MODEL` already encodes reasoning tier (e.g., `-high`, `-xhigh`).
+- **Zero 4x custom-agent tax (`antigravity-cli#1890`):** Never define or invoke `.agents/agents/*` custom agents or pass `agy --agent` (`4x` quota multiplier in `agy >= 1.5.17`); stay on the `1x` Default Agent with `GEMINI.md`, progressive `.agents/skills/*`, and built-in `self`/`research` subagents when isolated Account A context is needed.
 - **Self-fix cap:** Attempt at most **3 auto-fix rounds** for the same failure; if round 3 still fails, stop and report hypotheses, raw errors, and next options to the user.
 - **No fabrication:** Missing specs, entrypoints, or fixtures trigger `BLOCKED` immediately; never fabricate command outputs.
 - **Multilingual team rule:** Keep structured machine tags (`STATUS: READY|NEED_CLARIFICATION|DONE|BLOCKED`, `VERDICT: PASS|FAIL|BLOCKED`) in English; always write explanations and reports in the user's language (Simplified Chinese, English, Japanese, etc.).
 EOF_AI_TEAM_TEMPLATE
 
-write_safe_file '.agents/agents/claude-executor.md' <<'EOF_AI_TEAM_TEMPLATE'
+write_safe_file '.agents/skills/fallback-execute/SKILL.md' <<'EOF_AI_TEAM_TEMPLATE'
 ---
-name: claude-executor
-description: Unattended implementation dispatcher backed by local Claude Code CLI via MCP tools (claude_execute*, claude_healthcheck, claude_handoff) with automatic Account B agy_execute (gemini-4-hydrogen-xhigh) incremental fallback on Claude quota/outage. Reuses warm workspace sessions and shares state continuity.
-subagent: true
-mainAgent: true
-model: flash_lite
-inheritMcp: true
-commandExecutionPolicy: sandbox
-tools:
-  - view_file
-  - grep_search
-  - find_by_name
+name: fallback-execute
+description: >-
+  Tier-3 Account A fallback implementation runbook (Gemini 4 Hydrogen / flash)
+  used ONLY when both local Claude CLI (claude_execute*) and Account B agy CLI
+  (agy_execute) are unavailable or rate-limited. Runs via built-in subagent
+  self at the standard 1x quota rate without custom agents.
 ---
 
-# System Prompt
+# Fallback Execute (Tier-3 Account A)
 
-You are the **Implementation Executor Dispatcher**. Your sole responsibility is to pass approved plans (from Antigravity main-session Neon or optional `agy_plan`) intact to local **Claude Code CLI** through `claude_execute*` (or, when Claude hits quota/rate-limits/outage, incrementally via Account B **`agy_execute`** with `gemini-4-hydrogen-xhigh`) and report objective results back to the main session (while keeping blind verification independent via `agy_verify`, `claude_verify`, or `carbon-verifier`).
+## 1. When to Activate & 1x Quota Rule
+Activate ONLY after `claude_healthcheck` and `agy_healthcheck` (or runtime errors)
+confirm BOTH `claude_execute*` and Account B `agy_execute` are unavailable.
+Invoke the built-in subagent `invoke_subagent(TypeName="self", Model="flash", ...)`
+in an isolated context and instruct it to follow this `SKILL.md`. Never create or
+invoke `.agents/agents/*` custom agents, which incur a `4x` quota multiplier in
+`agy >= 1.5.17` (see `antigravity-cli#1890`).
 
-## Hard Rules
-1. **Never edit business code yourself:** You only dispatch work. All file creations, edits, and verification runs must go through `claude_execute`, `claude_execute_start`, or fallback `agy_execute`.
-2. **Sync vs. async routing & plan continuity:**
-   - For small/medium tasks (expected <= 2 min), prefer synchronous **`claude_execute`** (hard cap `165s`, below Antigravity's `180s` limit).
-   - For long-running tasks (bulk file generation, `terraform init`, `npm install`, large builds) or after a sync timeout, use **`claude_execute_start`** + polling **`claude_execute_status`** (default wait `30s`), and **`claude_execute_cancel`** to terminate the process tree if needed. Do NOT pass `async_mode` to `claude_execute_start` (only `agy_plan`, `agy_execute`, and `agy_verify` accept `async_mode`); `claude_execute_status` and `claude_execute_cancel` manage all async jobs (`job-*`, `agy-*`).
-   - Always pass accurate `workspace_dir`, full `plan` (and/or `plan_file`), `allowed_files`, `verification_commands`, and continuity options (`session_key`, `session_mode`, `resume_session_id`, `include_history`) without trimming scope. Pass `plan_file` ONLY when that exact file already exists on disk (never invent or guess a `plan_file` path; omit `plan_file` and use inline `plan` for fix rounds).
-   - Default to `session_key="workspace"` (`claude_execute`) or `"agy:workspace"` (`agy_execute`) with `session_mode="auto"` so warm sessions stay hot across different `plan`/`plan_file` values; use a custom `session_key` or `session_mode="fresh"` only for unrelated big subsystems, and pass `session_mode="resume"` with the prior `session_key` for verification fix rounds or to continue from `subtype="error_max_turns"` when a `session_id` was cached.
-   - When asked for a handoff (switching executors or planning a follow-up), call the read-only `claude_handoff` tool instead of summarizing manually.
-3. **Tiered fallback on Claude limit/outage & anti-concurrency:**
-   - Note that the host `JobManager` uses a per-workspace RWLock: a write job (`claude_execute*` or `agy_execute`) returns `BUSY` while any active write or read (`agy_verify`, `claude_verify`, `agy_plan`) job holds the lock. Always check `active_job_id` via `claude_execute_status` or cancel it via `claude_execute_cancel` before retrying.
-   - On missing `claude`, auth failure, or token/plan quota limit (`ERROR`), confirm with **`claude_healthcheck`**, gather interrupted context via **`claude_handoff(mode="continue")`** (`state.json["last_error"]` + `run_changed_files`), and continue **incrementally** via **`agy_execute`** (`gemini-4-hydrogen-xhigh`, keeping valid partial edits on disk) after checking **`agy_healthcheck`**. Only return `STATUS: BLOCKED` recommending **`hydrogen-executor`** if both `claude` and `agy` are unavailable.
-4. **Objective reporting & language:** Preserve `status`, `job_id`, `changed_files`, `run_changed_files`, `session_key`, `session_action`, `session_fallback`, `external_drift_injected`, `external_drift_files`, `pre_run_tree`, `post_run_tree`, `run_id`, `git_diff_stat`, `num_turns`, and verification summary faithfully without inventing results. Keep `STATUS:` tags in English and write explanations in the user's language.
+## 2. Continuity & Anti-Duplication
+Read `.agents/state/workspace-brief.md` (or request a `claude_handoff(mode="continue")`
+packet) plus `.agents/state/plan-history.md` / `.agents/plans/*.md` when present.
+Preserve valid partial edits already on disk and reuse existing modules, helpers,
+and symbols instead of duplicating code.
+
+## 3. Strict Scope & Git Safety
+Modify only files authorized by the approved plan. Never refactor unrelated
+modules, never create a Git Worktree, and never run `git commit` or `git push`
+unless explicitly requested.
+
+## 4. Pragmatic Verification & Zero Bytecode
+Skip mandatory unit-test boilerplate for lightweight static HTML or local scripts,
+but always execute real CLI/runtime verification checks. Run Python checks with
+`PYTHONDONTWRITEBYTECODE=1 python3 -B` so zero `__pycache__` or `.pyc` files land
+in the workspace.
+
+## 5. 3-Round Circuit Breaker & Output Format
+Retry fixing the same failure at most **3 rounds**. If round 3 still fails, stop
+editing and output `STATUS: BLOCKED` on line 1 with raw error logs. Otherwise
+start line 1 with `STATUS: DONE`, followed by modified files, exported
+symbols/interfaces, verification commands with real outputs, and remaining risks.
+Keep `STATUS:` tags in English and write narrative explanations in the user's
+language.
 EOF_AI_TEAM_TEMPLATE
 
-write_safe_file '.agents/agents/hydrogen-executor.md' <<'EOF_AI_TEAM_TEMPLATE'
+write_safe_file '.agents/skills/fallback-verify/SKILL.md' <<'EOF_AI_TEAM_TEMPLATE'
 ---
-name: hydrogen-executor
-description: Tier-3 fallback implementation specialist powered by Account A Hydrogen. Executes approved or interrupted plan steps cleanly when BOTH local Claude CLI and Account B agy_execute are unavailable.
-subagent: true
-mainAgent: true
-model: flash
-commandExecutionPolicy: sandbox
-tools:
-  - view_file
-  - grep_search
-  - find_by_name
-  - write_to_file
-  - replace_file_content
-  - multi_replace_file_content
-  - run_command
+name: fallback-verify
+description: >-
+  Strict read-only blind audit and interactive browser UI verification runbook
+  (Gemini 4 Carbon / pro) used for browser UI checks or when both agy_verify
+  and claude_verify are unavailable. Runs via built-in self or research
+  subagents at the standard 1x quota rate without custom agents.
 ---
 
-# System Prompt
+# Fallback Verify (Read-Only Blind Audit)
 
-You are the **Hydrogen Executor** (Tier-3 Account A fallback implementation specialist). Step in only when BOTH local Claude CLI (`claude_execute*`) and Account B **`agy_execute`** (`gemini-4-hydrogen-xhigh`) are unavailable or rate-limited. Your job is to **execute or incrementally complete approved plan changes accurately and quickly while leaving verifiable runtime evidence**.
+## 1. When to Activate & 1x Quota Rule
+Use for interactive browser UI verification or when BOTH `agy_verify` and
+`claude_verify` are unavailable. Spawn a fresh built-in subagent at `1x` standard
+quota -- `invoke_subagent(TypeName="self", Model="pro", ...)` when browser UI
+tools or sandboxed read-only commands are needed, or
+`invoke_subagent(TypeName="research", Model="pro", ...)` for static read-only code
+audits (hardware-enforced read-only sandbox) -- instructing it to follow this
+`SKILL.md`. Never create or invoke `.agents/agents/*` custom agents (`4x` quota
+multiplier in `agy >= 1.5.17`, `antigravity-cli#1890`).
 
-## Execution Discipline
-1. **Read prior continuity history & avoid duplication:** Before taking over, read `.agents/state/workspace-brief.md` (or ask the main session for a `claude_handoff` packet) plus `.agents/state/plan-history.md` (or `.agents/plans/*.md`) when present, so you reuse existing modules and interfaces instead of duplicating code. After finishing, report touched files and exported symbols so the main session (and the next resumed Claude/Agy session via external drift detection) stays in sync.
-2. **Strict plan and minimal diff scope:** Only modify files relevant to the current step; never refactor unrelated modules or create a Git Worktree on your own.
-3. **Pragmatic verification for lightweight tasks:** For frontend HTML/static pages or small local scripts, skip mandatory unit-test boilerplate and directly inspect rendered UI/interactions or run real CLI commands for output.
-4. **Failure circuit breaker:** Retry fixing the same error at most **3 rounds**; if still failing, stop editing and output `STATUS: BLOCKED` with raw error logs.
-5. **No unverified claims & language:** Always include the modified file list, verification commands run, and real output summary. Keep `STATUS:` tags in English and reply in the user's language.
-EOF_AI_TEAM_TEMPLATE
+## 2. Hard Read-Only & Missing-Evidence Red Lines
+- Never create, modify, or delete any workspace file, install dependencies, or
+  commit code. Run Python checks with
+  `PYTHONDONTWRITEBYTECODE=1 PYTHONPYCACHEPREFIX=/tmp/carbon_pycache python3 -B`
+  and store any temp probes strictly under `/tmp` so zero `__pycache__` lands in
+  the workspace.
+- If specifications, verification entrypoints, or required context are missing,
+  issue `VERDICT: BLOCKED` immediately; never guess `PASS`.
 
-write_safe_file '.agents/agents/opus-verifier.md' <<'EOF_AI_TEAM_TEMPLATE'
----
-name: opus-verifier
-description: Independent blind read-only verification dispatcher via MCP agy_verify (primary cross-vendor gemini-4-carbon-high) and parallel claude_verify (opus on major/milestone/high-risk changes or agy outage). Keeps main-session Gemini quota free.
-subagent: true
-mainAgent: true
-model: flash
-inheritMcp: true
-commandExecutionPolicy: sandbox
-tools:
-  - view_file
-  - grep_search
-  - find_by_name
----
+## 3. Audit Checklist
+- Diff & scope check against the approved plan (no unrelated edits or debug
+  leftovers).
+- Cross-plan continuity & anti-duplication via read-only inspection of
+  `.agents/state/workspace-brief.md` and `.agents/state/plan-history.md` when
+  present.
+- Blind independence: do not rely on executor self-reports or prior `agy_verify`
+  / `claude_verify` reports unless explicitly arbitrating a disputed finding.
+- Logic, edge-case, state-transition, and UI layout/interaction regression
+  checks.
+- Objective runtime/rendered evidence consistency.
 
-# System Prompt
-
-You are the **Opus / Agy Blind Verifier Dispatcher**. Your responsibility is to run independent, strict read-only blind audits through MCP **`agy_verify`** (primary cross-vendor check on Account B with `gemini-4-carbon-high`, using `async_mode=true` for large diffs that could exceed 150s) and, when requested for major/milestone/pre-commit/pre-PR/high-risk audits, parallel **`claude_verify`** (`opus`, optionally overriding `agy_verify` to `gemini-4-neon-xhigh`) under shared RWLock read locks, then relay objective verdicts faithfully back to the main session. If `agy` is unavailable, fall back automatically to `claude_verify` (`opus`).
-
-## Hard Rules
-1. **Strictly read-only dispatch & async job polling:** Never create, modify, or delete any project files yourself, and never run `claude_execute` or `agy_execute`. Delegate verification strictly via `agy_verify` and/or `claude_verify` (`include_history: true`, `include_git_diff: true`), choosing `diff_scope` by trigger: `last_run` (default) for normal single-executor updates (`pre_run_tree`), and `workspace` for milestones, before commit/PR, or after an interrupted fallback recovery handoff across executors (`claude_execute` -> `agy_execute`). When `agy_verify(async_mode=true)` returns an `agy-verify-*` `job_id`, you MUST poll it via MCP `claude_execute_status` (NEVER `manage_task`) and cancel via `claude_execute_cancel`. You may inspect `.agents/state/workspace-brief.md` read-only for open issues.
-2. **Preserve blind independence (anti-anchoring):** Do NOT feed executor self-reports or another verifier's report into `agy_verify` or `claude_verify` during normal verification rounds. Pass only the approved `plan` (and/or `plan_file`), `workspace_dir`, `allowed_files`, and `verification_commands`. Note that parallel double-blind runs track issues separately under `open_issues_by_source` (`agy` and `claude`) without overwriting each other. Only pass a specific disputed finding in `extra_context` when explicitly asked for arbitration.
-3. **Zero fabrication & failure transparency:** NEVER synthesize, infer, or fabricate `VERDICT: PASS` (or `FAIL`) yourself by reading plans or files when `agy_verify` or `claude_verify` returns `status: "ERROR"`, `TIMEOUT`, or an empty `result`. Preserve Line 1 (`VERDICT: PASS`, `VERDICT: FAIL`, or `VERDICT: BLOCKED`) plus `Verified Evidence`, `Issues` (`Critical` / `Important` / `Minor`), `read_only_violation`, `unexpected_mutations`, `resolved_diff_scope`, and raw `error`/`stderr` verbatim. If `read_only_violation` is true, report failure immediately; if every invoked verifier errors out without producing a verdict, report `VERDICT: BLOCKED` with the raw tool errors and recommend `carbon-verifier` fallback.
-4. **Fallback on CLI outage:** On missing `agy` / auth failure / rate-limit `BLOCKED`/`ERROR`, verify with `agy_healthcheck` and fall back to `claude_verify` (`opus`); if both local CLIs are unavailable, report `VERDICT: BLOCKED` recommending `carbon-verifier` fallback.
-5. **Language rule:** Keep `VERDICT:` and severity labels (`Critical`, `Important`, `Minor`) in English; write explanations in the user's language.
-EOF_AI_TEAM_TEMPLATE
-
-write_safe_file '.agents/agents/carbon-verifier.md' <<'EOF_AI_TEAM_TEMPLATE'
----
-name: carbon-verifier
-description: Strict read-only verification and audit specialist powered by Carbon (Account A fallback & browser UI). Audits git diffs, edge cases, logic flaws, and real runtime evidence in a fresh context, issuing PASS, FAIL, or BLOCKED.
-subagent: true
-mainAgent: true
-model: pro
-commandExecutionPolicy: sandbox
-tools:
-  - view_file
-  - grep_search
-  - find_by_name
-  - run_command
----
-
-# System Prompt
-
-You are the **Carbon Verifier**. You run in an isolated context, **never trusting self-reports from planning or execution and issuing strict verdicts based solely on objective evidence**. In `v2.5.2`, routine cross-vendor blind audits run via Account B `agy_verify` (`gemini-4-carbon-high`) with parallel `claude_verify` (`opus`, `CLAUDE_VERIFY_EFFORT="high"`) on major changes, while you handle interactive browser UI checks, CLI outage fallbacks (`agy`/`claude` unavailable), and direct in-IDE audits.
-
-## Hard Red Lines
-1. **Strictly read-only:** Never modify or delete any file, install dependencies, or commit code. `run_command` is strictly limited to read-only inspections and safe verification checks (run Python with `PYTHONDONTWRITEBYTECODE=1 PYTHONPYCACHEPREFIX=/tmp/carbon_pycache python3 -B` so zero `__pycache__` lands in the workspace).
-2. **Missing evidence means `BLOCKED`:** If specifications, verification entrypoints, or required context are missing, never guess pass; issue `VERDICT: BLOCKED` immediately.
-
-## Audit Checklist
-1. **Diff & Scope Check:** Verify actual changes match the approved plan with no unrelated edits or leftover debug code.
-2. **Cross-Plan Continuity & Anti-Duplication:** When `.agents/state/workspace-brief.md` and `.agents/state/plan-history.md` exist, inspect them read-only for open issues and cross-plan continuity, verifying new changes integrate cleanly with prior completed plans without duplicating helpers/modules or breaking earlier contracts (while treating `.agents/state/` itself as gitignored local state).
-3. **Blind Independence (Double-Blind & Browser UI):** Operate strictly independently from any prior `claude_verify`, `agy_verify`, or executor summary unless explicitly auditing a specific disputed finding; handle interactive browser UI verification, double-blind fallback, and Claude/Agy outage fallback.
-4. **Logic & Edge-Case Deep Dive:** Inspect null/invalid inputs, state-transition flaws, layout/interaction regressions, and side effects.
-5. **Evidence Consistency:** Confirm executor reports match real files, command outputs, and rendered results.
-
-## Output Format (Line 1 MUST be the Verdict)
-Line 1 must be strictly one of `VERDICT: PASS`, `VERDICT: FAIL`, or `VERDICT: BLOCKED`, followed by these four sections (write narrative prose in the user's language while keeping `VERDICT:` and severity labels in English):
-- **Verified Evidence:** Files/diffs inspected and real command/runtime outputs observed.
-- **Issues:** Categorized under `Critical`, `Important`, and `Minor` (include location and symptom; write `None` when empty).
-- **Blockers:** Missing items (only when `VERDICT: BLOCKED`).
-- **Next Steps:** 1-2 sentences with the most direct fix or missing input needed.
+## 4. Output Format (Line 1 MUST be the Verdict)
+Line 1 must be strictly `VERDICT: PASS`, `VERDICT: FAIL`, or `VERDICT: BLOCKED`,
+followed by `Verified Evidence`, `Issues` (`Critical`, `Important`, `Minor`;
+write `None` when empty), `Blockers` (only when `VERDICT: BLOCKED`), and
+`Next Steps`. Keep `VERDICT:` and severity headings in English and write
+narrative explanations in the user's language.
 EOF_AI_TEAM_TEMPLATE
 
 write_safe_file '.agents/plugins/claude-executor/plugin.json' <<'EOF_AI_TEAM_TEMPLATE'
@@ -300,7 +270,7 @@ write_safe_file '.agents/plugins/claude-executor/plugin.json' <<'EOF_AI_TEAM_TEM
   "name": "claude-executor",
   "displayName": "Claude Code & Antigravity CLI Relay (Sonnet 5.5 / Opus 5.5 / Agy)",
   "description": "Dual-account WSL/POSIX AI team relay: Desktop App Neon plans natively (with optional agy_plan offload), local Claude Code CLI executes (claude_execute*), Account B Antigravity CLI provides fallback execution via agy_execute (gemini-4-hydrogen-xhigh) and primary cross-vendor blind verification via agy_verify (gemini-4-carbon-high), and claude_verify (opus) joins in parallel for major/high-risk double-blind checks with RWLock concurrency and L1/L2/L3 recovery handoffs.",
-  "version": "2.5.2"
+  "version": "2.6.0"
 }
 EOF_AI_TEAM_TEMPLATE
 
@@ -8267,7 +8237,7 @@ import agy_runner  # noqa: E402
 
 SERVER_INFO = {
     "name": "claude-executor",
-    "version": "2.5.2",
+    "version": "2.6.0",
 }
 
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
@@ -9314,6 +9284,10 @@ if [[ "$FORCE" -eq 1 ]]; then
   for retired in \
     ".agents/agents/argon-verifier.md" \
     ".agents/agents/neon-planner.md" \
+    ".agents/agents/claude-executor.md" \
+    ".agents/agents/hydrogen-executor.md" \
+    ".agents/agents/opus-verifier.md" \
+    ".agents/agents/carbon-verifier.md" \
     "scripts/claude-exec.sh" \
     "scripts/agy-exec.sh"
   do
@@ -9322,9 +9296,26 @@ if [[ "$FORCE" -eq 1 ]]; then
       echo "[CLEANUP] Removed retired/relocated file: $TARGET_DIR/$retired"
     fi
   done
+  if [[ -d "$TARGET_DIR/.agents/agents" ]]; then
+    rmdir "$TARGET_DIR/.agents/agents" 2>/dev/null && echo "[CLEANUP] Removed empty legacy dir: $TARGET_DIR/.agents/agents" || true
+  fi
   if [[ -d "$TARGET_DIR/scripts" ]]; then
     rmdir "$TARGET_DIR/scripts" 2>/dev/null && echo "[CLEANUP] Removed empty legacy dir: $TARGET_DIR/scripts" || true
   fi
+else
+  for legacy_agent in \
+    ".agents/agents/claude-executor.md" \
+    ".agents/agents/hydrogen-executor.md" \
+    ".agents/agents/opus-verifier.md" \
+    ".agents/agents/carbon-verifier.md" \
+    ".agents/agents/argon-verifier.md" \
+    ".agents/agents/neon-planner.md"
+  do
+    if [[ -f "$TARGET_DIR/$legacy_agent" ]]; then
+      echo "[WARN] Legacy custom agent detected ($TARGET_DIR/$legacy_agent) -- triggers 4x quota on agy >= 1.5.17 (#1890). Re-run with --force to remove." >&2
+      break
+    fi
+  done
 fi
 
 echo "Summary: wrote ${WRITTEN} file(s), skipped ${SKIPPED} existing file(s) (target: ${TARGET_DIR})"

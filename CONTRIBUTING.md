@@ -17,7 +17,7 @@ Thanks for helping build `ai-teams` — a zero-dependency MCP server and rule ki
 │   │   ├── agy_runner.py            # agy verify/execute/plan, host-side plan saving
 │   │   ├── mcp_config.json          # stdio entrypoint, model/env defaults
 │   │   └── plugin.json              # Antigravity plugin manifest
-│   ├── agents/                      # 4 custom agent prompts (executors + verifiers)
+│   ├── skills/                      # 2 on-demand fallback skills, zero custom agents
 │   ├── scripts/                     # Deployed CLI wrappers (never repo-root scripts/)
 │   └── state/                       # Runtime-only, gitignored continuity cache
 ├── GEMINI.md                        # Dual-account routing rules & guardrails
@@ -45,9 +45,6 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_installers.py
 
 # Verify byte-exact parity (the same check CI runs)
 PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_installers.py --check
-
-# If local IDE toggles left unrelated .agents/agents/*.md files dirty, compare against the committed tree
-PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_installers.py --check --git-ref HEAD
 ```
 
 ## Core Design Principles
@@ -67,8 +64,6 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -c "import pathlib, sys; [compile(pathlib.P
 
 # 2. Installer drift check (byte-exact generated templates)
 PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_installers.py --check
-# Use --git-ref HEAD when local IDE toggles left .agents/agents/*.md dirty:
-# PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_installers.py --check --git-ref HEAD
 
 # 3. Offline test suite (mock claude/agy binaries, no network)
 PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p "test_*.py" -v

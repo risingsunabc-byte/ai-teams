@@ -19,7 +19,7 @@ flowchart LR
     CR -->|读锁共享| OC["Claude CLI (claude_verify 重大改动二检: opus)"]
     AR -.->|读锁共享, 按需| AP["agy CLI 账号 B (agy_plan 规划分担)"]
     AR -.->|STATUS READY 宿主限定写入| P
-    A -.->|UI / 双 CLI 均离线降级| CV["Carbon / Hydrogen (桌面 Tier-3 备用)"]
+    A -.->|UI / 双 CLI 均离线降级| CV["内置 self/research + Skills (桌面 Tier-3 / UI 1x)"]
     CR <-->|临时 GIT_INDEX_FILE 树| G["工作区与 Git 树 (不改动 .git/index)"]
     CR <-->|L1/L2/L3 + last_error + 会话索引| L[".agents/state/ (已 gitignore)"]
     AR <-->|agy:workspace + planner:workspace + 验收| L
@@ -39,6 +39,7 @@ flowchart LR
 - **账号 A（Desktop App）：** 专注原生规划、高频流畅人机对齐、MCP 编排、双盲结论汇总与浏览器 UI 验收。
 - **账号 B（`agy` CLI）：** 承担**日常每次增量变更的一检跨厂商盲审**（`agy_verify` 默认 `gemini-4-carbon-high`）、Claude 触及额度限制或故障时的 **Tier-2 兜底执行**（`agy_execute` 默认 `gemini-4-hydrogen-xhigh`；实测 `agy 1.5.18` 模型名已内置档位，因此省略 `--mode` 且保持 `AGY_EFFORT=""`），并在超大仓库需要节省账号 A 额度时按需承担 `agy_plan`。
 - **本地 `claude` CLI：** 默认主力执行写代码（`sonnet`），并在重大改动/高危/里程碑时并行担任 `opus` 二检盲审（或当 `agy` 不可用时无缝顶替主审）。
+- **严格 `1x` 标准额度（零自定义代理倍率）：** `ai-teams` 全程运行在 `1x` 默认 / 内置代理上——`GEMINI.md` 规则、渐进式 `.agents/skills/*`，以及不带 `--agent` 的 `agy -p`——并在需要隔离的账号 A 上下文时使用内置 `self`/`research` 子代理，从而规避 `agy >= 1.5.17` 中 `4x` 的自定义代理额度倍率（`antigravity-cli#1890`）。
 
 ### 2. 按需规划分担（`agy_plan` 澄清闭环与宿主安全落盘）
 
@@ -75,7 +76,7 @@ flowchart LR
   - *琐碎改动*（错别字/注释/格式化）：跳过正式盲审，快速语法/构建检查；
   - *常规小步增量更新：* 默认运行 **`agy_verify`**（`gemini-4-carbon-high`，`diff_scope="last_run"`，仅审计单轮改动含未追踪新建文件；遇到大 diff 超过 `150s` 风险时传 `async_mode=true`）——零消耗账号 A 额度即可获得跨厂商盲审；
   - *重大改动 / 阶段里程碑 / 提交前 / PR 前 / 高危模块 / 主动复核：* 通过读写锁 **并行启动 `agy_verify` + `claude_verify`（`opus`）**（按需可把 `agy_verify` 覆写为 `gemini-4-neon-xhigh`），双方互不看对方报告与执行器自述，由主界面（账号 A）合并去重；若本轮经历过中断交接（`claude_execute` -> `agy_execute`），验收请显式传 **`diff_scope="workspace"`** 以完整审计两棒改动；
-  - *CLI 不可用或 UI 实测：* `agy` 不可用或限流时平滑回落到 **`claude_verify`（`opus`）**；浏览器交互 UI 实测或双 CLI 均故障时走 **`carbon-verifier`**。
+  - *CLI 不可用或 UI 实测：* `agy` 不可用或限流时平滑回落到 **`claude_verify`（`opus`）**；浏览器交互 UI 实测或双 CLI 均故障时，启动隔离的账号 A 内置子代理（浏览器 UI/沙盒校验用 `invoke_subagent(TypeName="self", Model="pro")`，静态只读审计用 `TypeName="research", Model="pro"`），遵循 `.agents/skills/fallback-verify/SKILL.md`。
 - **分源防覆盖（`open_issues_by_source`）：** 任一盲审绝不在干净工作区创建 `.agents/state/`；仅当 `.agents/state/` 已存在且无只读违规时，宿主按来源分别更新 `open_issues_by_source["agy"]` / `open_issues_by_source["claude"]`，即使 `claude_verify` 输出 `PASS` 也绝不会覆盖掉 `agy_verify` 尚未修复的 `FAIL` 问题。
 
 ### 6. CLI 专属安全回滚（`--rollback` / `-Rollback`）
@@ -94,7 +95,7 @@ flowchart LR
 | **需求存在歧义** | **Antigravity Neon** 直接提 <= 3 个澄清问题（或按需 `agy_plan`） | 等确认并批准后再执行 | 按分级执行 |
 | **盲审打回修 Bug** | 针对 `open_issues_by_source` 给出修复指令 | **`claude_execute`**（或限流时用 `agy_execute`，`session_mode="resume"`，最多 3 轮） | 重跑对应打回方校验 |
 | **重大 / 高危 / 提交 / PR** | **Antigravity Neon**（写清安全/迁移 DoD） | **`claude_execute`** | **并行双盲：** `agy_verify`（`carbon-high` 或 `neon-xhigh`）+ `claude_verify`（`opus`，`diff_scope="workspace"`） |
-| **Claude 限流 / 双离线 / UI** | 原生 Neon / `claude_handoff(mode="continue")` | **Tier-2：** **`agy_execute`**（`gemini-4-hydrogen-xhigh`）；**Tier-3：** `hydrogen-executor` | 跨执行器恢复后用 `diff_scope="workspace"`；无 `agy` 切 `claude_verify`，UI/双离线走 **`carbon-verifier`** |
+| **Claude 限流 / 双离线 / UI** | 原生 Neon / `claude_handoff(mode="continue")` | **Tier-2：** **`agy_execute`**（`gemini-4-hydrogen-xhigh`）；**Tier-3：** 内置 `self` 子代理 + `.agents/skills/fallback-execute` | 跨执行器恢复后用 `diff_scope="workspace"`；无 `agy` 切 `claude_verify`，UI/双离线走内置 `self`/`research` + `.agents/skills/fallback-verify` |
 
 ### 双账号多引擎接力时序图
 
@@ -189,7 +190,7 @@ Antigravity 内置的 `/swarm` 与 `/teamwork` 属于**平台内、单账号**�
 
 ## 多语言团队支持
 
-仓库内所有规则、代理配置、Python 引擎与命令行脚本均为**纯 ASCII 英文**（节省提示词 Token 并避免编码问题），同时内嵌**母语回复规则**（状态标签保持英文，说明文字匹配提问者语言）；从 `v2.4.0` 起，运行态 `.agents/state/workspace-brief.md`、`open_issues` 与 `handoff_markdown` 会完整保留中文/日文 UTF-8 摘要，不再被替换为 `?`。
+仓库内所有规则、工作区技能（`.agents/skills/*/SKILL.md`）、Python 引擎与命令行脚本均为**纯 ASCII 英文**（节省提示词 Token 并避免编码问题），同时内嵌**母语回复规则**（状态标签保持英文，说明文字匹配提问者语言）；从 `v2.4.0` 起，运行态 `.agents/state/workspace-brief.md`、`open_issues` 与 `handoff_markdown` 会完整保留中文/日文 UTF-8 摘要，不再被替换为 `?`。
 
 ## 目录结构
 
@@ -220,11 +221,9 @@ ai-teams/                                        # 本仓库（文档 + 工具�
 │   ├── universal-mcp.md                         # 任意客户端 MCP 接入：Claude Code、Cursor、Windsurf (English)
 │   └── universal-mcp_zh.md                      # 任意 MCP 客户端接入指南（中文）
 ├── .agents/                                     # 部署进目标项目（受管）
-│   ├── agents/
-│   │   ├── claude-executor.md                   # 1. Claude / Agy 执行调度员（model: flash_lite）
-│   │   ├── hydrogen-executor.md                 #    Tier-3 账号 A Hydrogen 备用执行员（model: flash）
-│   │   ├── opus-verifier.md                     # 2. Agy / Opus 盲审调度员（model: flash）
-│   │   └── carbon-verifier.md                   # 2. Carbon 验收官（UI 与 CLI 故障降级，model: pro）
+│   ├── skills/
+│   │   ├── fallback-execute/SKILL.md            # Tier-3 账号 A 内置 self 执行员规范（1x）
+│   │   └── fallback-verify/SKILL.md             # 只读 UI / 双离线审计规范（1x）
 │   ├── plans/                                   # 可选：主界面保存或 agy_plan 按需落盘的计划文件
 │   ├── scripts/                                 # 统一收口到 .agents/scripts/，绝不与业务目录 scripts/ 冲突
 │   │   ├── claude-exec.sh                       # macOS / Linux / WSL2 Claude 执行/盲审/交接/回滚入口
@@ -239,7 +238,7 @@ ai-teams/                                        # 本仓库（文档 + 工具�
 │   │   └── session-index.json                   # 热会话索引（'workspace' / 'agy:workspace' / 'planner:workspace'）
 │   └── plugins/
 │       └── claude-executor/
-│           ├── plugin.json                      # Antigravity 插件清单（v2.5.2）
+│           ├── plugin.json                      # Antigravity 插件清单（v2.6.0）
 │           ├── mcp_config.json                  # MCP stdio 入口（含 AGY_VERIFY_MODEL 与 AGY_EXECUTE_MODEL）
 │           ├── claude_runner.py                 # 读写锁、Git 树检查点、L1/L2/L3、Claude 执行与二检引擎
 │           ├── agy_runner.py                    # 账号 B agy CLI 一检盲审、兜底执行与按需规划引擎
@@ -253,8 +252,8 @@ ai-teams/                                        # 本仓库（文档 + 工具�
 │   ├── test_mcp_server.py                       # MCP JSON-RPC 初始化/探测/工具列表与调用测试
 │   └── test_repo_docs.py                        # Markdown 链接/锚点、Quick Start cd、YAML 与门禁测试
 └── scripts/                                     # 仅存在于本仓库（工具链，不会生成进业务根目录）
-    ├── init-ai-team.sh                          # macOS / Linux / WSL2 一键初始化/升级脚本（12 文件 + Git/.gitignore）
-    ├── init-ai-team.ps1                         # Windows PowerShell 一键初始化/升级脚本（11 文件 + Git/.gitignore）
+    ├── init-ai-team.sh                          # macOS / Linux / WSL2 一键初始化/升级脚本（10 文件 + Git/.gitignore）
+    ├── init-ai-team.ps1                         # Windows PowerShell 一键初始化/升级脚本（9 文件 + Git/.gitignore）
     └── build_installers.py                      # 从 .agents/ + GEMINI.md 重新生成两个安装器；--check 检测漂移
 ```
 

@@ -23,12 +23,12 @@ body:
     id: versions
     attributes:
       label: Tool versions
-      description: Output of `python3 --version`, `claude --version`, `agy --version`, and the ai-teams version (e.g. v2.5.2).
+      description: Output of `python3 --version`, `claude --version`, `agy --version`, and the ai-teams version (e.g. v2.6.0).
       placeholder: |
         Python 3.12.x
         claude x.y.z
         agy 1.5.18
-        ai-teams v2.5.2
+        ai-teams v2.6.0
     validations:
       required: true
   - type: input
