@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Initialize the "Antigravity Neon Plan -> Claude Code / Agy Hydrogen Execute -> Agy Carbon / Claude Opus Blind Verification" workflow (v2.6.0).
+  Initialize the "Antigravity Neon Plan -> Claude Code / Agy Hydrogen Execute -> Agy Carbon / Claude Opus Blind Verification" workflow (v2.6.1).
 .PARAMETER TargetDir
   Target project directory (default: ".", created if missing).
 .PARAMETER Force
@@ -114,7 +114,7 @@ function Ensure-GitRepo {
 $content0 = @'
 ## Dual-Account Multi-Engine Relay (WSL Ubuntu): Account A Neon Plan -> Claude Code / Agy Hydrogen Execute -> Agy Carbon High / Claude Opus Blind Audit
 
-This workspace uses a **dual-account, cross-vendor multi-engine relay** optimized for Antigravity on WSL Ubuntu (**v2.6.0**): **Account A (Desktop App, Gemini 4 Neon)** handles human conversation, native planning, MCP orchestration, double-blind deduplication, and final summaries; local **Claude Code CLI** handles primary unattended execution (`claude_execute*`, default `CLAUDE_EFFORT="high"`, `CLAUDE_MAX_TURNS="40"`) and parallel secondary audits on major changes (`claude_verify`, `opus`, default `CLAUDE_VERIFY_EFFORT="high"`, `CLAUDE_VERIFY_MAX_TURNS="25"`); and **Account B (`agy` CLI via MCP `agy_*`)** handles primary cross-vendor blind verification (`agy_verify`, default `gemini-4-carbon-high`), Tier-2 fallback execution on Claude quota/outage (`agy_execute`, default `gemini-4-hydrogen-xhigh`), plus optional on-demand codebase planning offload (`agy_plan`). **These rules take precedence over default verbose workflows:**
+This workspace uses a **dual-account, cross-vendor multi-engine relay** optimized for Antigravity on WSL Ubuntu (**v2.6.1**): **Account A (Desktop App, Gemini 4 Neon)** handles human conversation, native planning, MCP orchestration, double-blind deduplication, and final summaries; local **Claude Code CLI** handles primary unattended execution (`claude_execute*`, default `CLAUDE_EFFORT="high"`, `CLAUDE_MAX_TURNS="40"`) and parallel secondary audits on major changes (`claude_verify`, `opus`, default `CLAUDE_VERIFY_EFFORT="high"`, `CLAUDE_VERIFY_MAX_TURNS="25"`); and **Account B (`agy` CLI via MCP `agy_*`)** handles primary cross-vendor blind verification (`agy_verify`, default `gemini-4-carbon-high`), Tier-2 fallback execution on Claude quota/outage (`agy_execute`, default `gemini-4-hydrogen-xhigh`), plus optional on-demand codebase planning offload (`agy_plan`). **These rules take precedence over default verbose workflows:**
 
 ### 1. Dual-Account Four-Step Relay
 1. **Read-Only Planning (Desktop App Neon default; optional `agy_plan` offload):**
@@ -250,7 +250,7 @@ $content3 = @'
   "name": "claude-executor",
   "displayName": "Claude Code & Antigravity CLI Relay (Sonnet 5.5 / Opus 5.5 / Agy)",
   "description": "Dual-account WSL/POSIX AI team relay: Desktop App Neon plans natively (with optional agy_plan offload), local Claude Code CLI executes (claude_execute*), Account B Antigravity CLI provides fallback execution via agy_execute (gemini-4-hydrogen-xhigh) and primary cross-vendor blind verification via agy_verify (gemini-4-carbon-high), and claude_verify (opus) joins in parallel for major/high-risk double-blind checks with RWLock concurrency and L1/L2/L3 recovery handoffs.",
-  "version": "2.6.0"
+  "version": "2.6.1"
 }
 '@
 Write-SafeFile -RelativePath '.agents/plugins/claude-executor/plugin.json' -Content $content3
@@ -8224,7 +8224,7 @@ import agy_runner  # noqa: E402
 
 SERVER_INFO = {
     "name": "claude-executor",
-    "version": "2.6.0",
+    "version": "2.6.1",
 }
 
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"

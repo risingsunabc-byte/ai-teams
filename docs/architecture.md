@@ -238,7 +238,7 @@ ai-teams/                                        # This repository (docs + tooli
 │   │   └── session-index.json                   # Hot session index ('workspace', 'agy:workspace', 'planner:workspace')
 │   └── plugins/
 │       └── claude-executor/
-│           ├── plugin.json                      # Antigravity plugin manifest (v2.6.0)
+│           ├── plugin.json                      # Antigravity plugin manifest (v2.6.1)
 │           ├── mcp_config.json                  # MCP stdio entrypoint (AGY_VERIFY_MODEL + AGY_EXECUTE_MODEL)
 │           ├── claude_runner.py                 # RWLock, git tree checkpoints, L1/L2/L3, Claude runner/verifier
 │           ├── agy_runner.py                    # Account B agy CLI primary verifier, fallback executor & planner

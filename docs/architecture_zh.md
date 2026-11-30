@@ -238,7 +238,7 @@ ai-teams/                                        # 本仓库（文档 + 工具�
 │   │   └── session-index.json                   # 热会话索引（'workspace' / 'agy:workspace' / 'planner:workspace'）
 │   └── plugins/
 │       └── claude-executor/
-│           ├── plugin.json                      # Antigravity 插件清单（v2.6.0）
+│           ├── plugin.json                      # Antigravity 插件清单（v2.6.1）
 │           ├── mcp_config.json                  # MCP stdio 入口（含 AGY_VERIFY_MODEL 与 AGY_EXECUTE_MODEL）
 │           ├── claude_runner.py                 # 读写锁、Git 树检查点、L1/L2/L3、Claude 执行与二检引擎
 │           ├── agy_runner.py                    # 账号 B agy CLI 一检盲审、兜底执行与按需规划引擎
