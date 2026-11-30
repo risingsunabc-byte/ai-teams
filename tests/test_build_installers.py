@@ -256,6 +256,8 @@ class PosixInstallerTests(unittest.TestCase):
             self.assertEqual(warned.returncode, 0, msg=warned.stdout + warned.stderr)
             self.assertIn("[WARN]", warned.stderr)
             self.assertIn("#1890", warned.stderr)
+            self.assertIn("GEMINI.md", warned.stderr)
+            self.assertIn("--force", warned.stderr)
             self.assertTrue(legacy.is_file(), "legacy agent must survive non-force run")
 
             custom = target / ".agents" / "agents" / "user-custom.md"
@@ -357,6 +359,8 @@ class PowerShellInstallerTests(unittest.TestCase):
             output = warned.stdout + warned.stderr
             self.assertIn("Legacy custom agent detected", output)
             self.assertIn("#1890", output)
+            self.assertIn("GEMINI.md", output)
+            self.assertIn("-Force", output)
             self.assertTrue(legacy.is_file(), "legacy agent must survive non-force run")
 
             custom = target / ".agents" / "agents" / "user-custom.md"

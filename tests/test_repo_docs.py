@@ -418,6 +418,14 @@ class ZeroCustomAgentQuotaTests(unittest.TestCase):
             text.encode("ascii")
             self.assertNotIn("\t", text, f"{rel}: tabs are not allowed")
 
+    def test_gemini_rules_ban_define_subagent(self) -> None:
+        text = _read_utf8(REPO_ROOT / "GEMINI.md")
+        self.assertIn(
+            "define_subagent",
+            text,
+            "GEMINI.md must forbid define_subagent custom subagent types",
+        )
+
 
 
 if __name__ == "__main__":

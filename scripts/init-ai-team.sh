@@ -162,7 +162,7 @@ This workspace uses a **dual-account, cross-vendor multi-engine relay** optimize
 
 ### 2. Quota, Loop & Language Guardrails
 - **Account & quota separation:** Account A (Desktop App Neon) handles native planning, human conversation, UI verification, and summaries; Account B (`agy_verify` with `gemini-4-carbon-high`, fallback `agy_execute` with `gemini-4-hydrogen-xhigh`, plus optional heavy `agy_plan`) absorbs routine cross-vendor audits and fallback execution; local `claude` CLI handles primary execution and major-change parallel Opus audits with project-level `CLAUDE_EFFORT="high"` and `CLAUDE_VERIFY_EFFORT="high"` (override `effort` per call, or set env to `""` to omit `--effort`). Keep `AGY_EFFORT=""` whenever `AGY_*_MODEL` already encodes reasoning tier (e.g., `-high`, `-xhigh`).
-- **Zero 4x custom-agent tax (`antigravity-cli#1890`):** Never define or invoke `.agents/agents/*` custom agents or pass `agy --agent` (`4x` quota multiplier in `agy >= 1.5.17`); stay on the `1x` Default Agent with `GEMINI.md`, progressive `.agents/skills/*`, and built-in `self`/`research` subagents when isolated Account A context is needed.
+- **Zero 4x custom-agent tax (`antigravity-cli#1890`):** Never define or invoke `.agents/agents/*` custom agents or pass `agy --agent` (`4x` quota multiplier in `agy >= 1.5.17`); never call `define_subagent` to create custom subagent types (their billing as custom agents is undocumented by Google). Stay on the `1x` Default Agent with `GEMINI.md`, progressive `.agents/skills/*`, and only the built-in `self` / `research` / `image-generator` subagent types.
 - **Self-fix cap:** Attempt at most **3 auto-fix rounds** for the same failure; if round 3 still fails, stop and report hypotheses, raw errors, and next options to the user.
 - **No fabrication:** Missing specs, entrypoints, or fixtures trigger `BLOCKED` immediately; never fabricate command outputs.
 - **Multilingual team rule:** Keep structured machine tags (`STATUS: READY|NEED_CLARIFICATION|DONE|BLOCKED`, `VERDICT: PASS|FAIL|BLOCKED`) in English; always write explanations and reports in the user's language (Simplified Chinese, English, Japanese, etc.).
@@ -186,7 +186,9 @@ confirm BOTH `claude_execute*` and Account B `agy_execute` are unavailable.
 Invoke the built-in subagent `invoke_subagent(TypeName="self", Model="flash", ...)`
 in an isolated context and instruct it to follow this `SKILL.md`. Never create or
 invoke `.agents/agents/*` custom agents, which incur a `4x` quota multiplier in
-`agy >= 1.5.17` (see `antigravity-cli#1890`).
+`agy >= 1.5.17` (see `antigravity-cli#1890`). Never call `define_subagent` to
+create custom subagent types either (their billing is undocumented by Google);
+use only the built-in `self` / `research` / `image-generator` types.
 
 ## 2. Continuity & Anti-Duplication
 Read `.agents/state/workspace-brief.md` (or request a `claude_handoff(mode="continue")`
@@ -234,7 +236,9 @@ tools or sandboxed read-only commands are needed, or
 `invoke_subagent(TypeName="research", Model="pro", ...)` for static read-only code
 audits (hardware-enforced read-only sandbox) -- instructing it to follow this
 `SKILL.md`. Never create or invoke `.agents/agents/*` custom agents (`4x` quota
-multiplier in `agy >= 1.5.17`, `antigravity-cli#1890`).
+multiplier in `agy >= 1.5.17`, `antigravity-cli#1890`), and never call
+`define_subagent` to create custom subagent types (their billing is undocumented
+by Google); use only the built-in `self` / `research` / `image-generator` types.
 
 ## 2. Hard Read-Only & Missing-Evidence Red Lines
 - Never create, modify, or delete any workspace file, install dependencies, or
@@ -9312,7 +9316,7 @@ else
     ".agents/agents/neon-planner.md"
   do
     if [[ -f "$TARGET_DIR/$legacy_agent" ]]; then
-      echo "[WARN] Legacy custom agent detected ($TARGET_DIR/$legacy_agent) -- triggers 4x quota on agy >= 1.5.17 (#1890). Re-run with --force to remove." >&2
+      echo "[WARN] Legacy custom agent detected ($TARGET_DIR/$legacy_agent) -- triggers 4x quota on agy >= 1.5.17 (#1890). Any existing GEMINI.md or .agents/skills here may be stale because they are skipped without --force; re-run with --force to refresh GEMINI.md/skills AND remove legacy agents." >&2
       break
     fi
   done

@@ -15,8 +15,9 @@ All notable changes to `ai-teams` are documented here. The format is inspired by
 
 ### Changed
 
-- Retired all 4 `.agents/agents/*.md` custom agents to eliminate the `4x` custom-agent quota multiplier on `agy >= 1.5.17` (`antigravity-cli#1890`), replacing them with progressive `.agents/skills/fallback-execute/SKILL.md` and `.agents/skills/fallback-verify/SKILL.md` paired with `1x` built-in `self`/`research` subagents.
-- `init-ai-team.sh` / `init-ai-team.ps1` now auto-clean all 6 legacy/retired `.agents/agents/*.md` files (and an emptied `.agents/agents/` dir) on `--force` / `-Force`, and print a `[WARN]` about the `4x` quota risk when legacy custom agents remain on non-force runs.
+- Retired all 4 `.agents/agents/*.md` custom agents to avoid the `4x` custom-agent quota multiplier on `agy >= 1.5.17` (`antigravity-cli#1890`), replacing them with progressive `.agents/skills/fallback-execute/SKILL.md` and `.agents/skills/fallback-verify/SKILL.md` paired with `1x` built-in `self`/`research` subagents. The multiplier is Google's intentional billing policy (maintainer confirmed in #1890) and this project merely stays on the `1x` default/built-in agents; its scope follows Google's official statement (a user reported no `4x` on an Enterprise Plus project). Existing projects upgrading MUST re-run `init-ai-team.sh` / `init-ai-team.ps1` with `--force` / `-Force` to refresh `GEMINI.md` and remove legacy `.agents/agents/*.md`, otherwise the old rules and agents keep triggering `4x`.
+- `init-ai-team.sh` / `init-ai-team.ps1` now auto-clean all 6 legacy/retired `.agents/agents/*.md` files (and an emptied `.agents/agents/` dir) on `--force` / `-Force`, and print a `[WARN]` about the `4x` quota risk when legacy custom agents remain on non-force runs; that warning also notes that an existing `GEMINI.md` or `.agents/skills/` may be stale until refreshed with `--force` / `-Force`.
+- GEMINI.md and both fallback skills now also forbid `define_subagent` custom subagent types (their billing as custom agents is undocumented by Google) and restrict subagents to the built-in `self` / `research` / `image-generator` types.
 - Bumped the plugin manifest, MCP `SERVER_INFO`, Docker image label, generated installers, docs, and badges to `v2.6.0`.
 
 ## [v2.5.2]

@@ -15,7 +15,9 @@ confirm BOTH `claude_execute*` and Account B `agy_execute` are unavailable.
 Invoke the built-in subagent `invoke_subagent(TypeName="self", Model="flash", ...)`
 in an isolated context and instruct it to follow this `SKILL.md`. Never create or
 invoke `.agents/agents/*` custom agents, which incur a `4x` quota multiplier in
-`agy >= 1.5.17` (see `antigravity-cli#1890`).
+`agy >= 1.5.17` (see `antigravity-cli#1890`). Never call `define_subagent` to
+create custom subagent types either (their billing is undocumented by Google);
+use only the built-in `self` / `research` / `image-generator` types.
 
 ## 2. Continuity & Anti-Duplication
 Read `.agents/state/workspace-brief.md` (or request a `claude_handoff(mode="continue")`

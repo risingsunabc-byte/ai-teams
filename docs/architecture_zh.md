@@ -39,7 +39,7 @@ flowchart LR
 - **账号 A（Desktop App）：** 专注原生规划、高频流畅人机对齐、MCP 编排、双盲结论汇总与浏览器 UI 验收。
 - **账号 B（`agy` CLI）：** 承担**日常每次增量变更的一检跨厂商盲审**（`agy_verify` 默认 `gemini-4-carbon-high`）、Claude 触及额度限制或故障时的 **Tier-2 兜底执行**（`agy_execute` 默认 `gemini-4-hydrogen-xhigh`；实测 `agy 1.5.18` 模型名已内置档位，因此省略 `--mode` 且保持 `AGY_EFFORT=""`），并在超大仓库需要节省账号 A 额度时按需承担 `agy_plan`。
 - **本地 `claude` CLI：** 默认主力执行写代码（`sonnet`），并在重大改动/高危/里程碑时并行担任 `opus` 二检盲审（或当 `agy` 不可用时无缝顶替主审）。
-- **严格 `1x` 标准额度（零自定义代理倍率）：** `ai-teams` 全程运行在 `1x` 默认 / 内置代理上——`GEMINI.md` 规则、渐进式 `.agents/skills/*`，以及不带 `--agent` 的 `agy -p`——并在需要隔离的账号 A 上下文时使用内置 `self`/`research` 子代理，从而规避 `agy >= 1.5.17` 中 `4x` 的自定义代理额度倍率（`antigravity-cli#1890`）。
+- **严格 `1x` 标准额度（零自定义代理倍率）：** `ai-teams` 全程运行在 `1x` 默认 / 内置代理上——`GEMINI.md` 规则、渐进式 `.agents/skills/*`，以及不带 `--agent` 的 `agy -p`——并在需要隔离的账号 A 上下文时使用内置 `self`/`research` 子代理，从而规避 `agy >= 1.5.17` 中 `4x` 的自定义代理额度倍率（`antigravity-cli#1890`）。该倍率是 Google 有意的计费策略（维护者在 #1890 中确认），`ai-teams` 只是保持在 `1x` 默认 / 内置代理上；倍率的适用范围以 Google 官方说明为准（有用户反馈 Enterprise Plus 项目未出现 `4x`）。
 
 ### 2. 按需规划分担（`agy_plan` 澄清闭环与宿主安全落盘）
 

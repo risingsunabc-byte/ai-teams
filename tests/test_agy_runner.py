@@ -111,6 +111,34 @@ class AgyCliArgTests(unittest.TestCase):
         self.assertNotIn("--mode", args)
         self.assertIn("--dangerously-skip-permissions", args)
 
+    def test_never_emits_custom_agent_flags(self) -> None:
+        # antigravity-cli#1890: --agent/--agents bill at the 4x custom-agent rate.
+        for mode in ("plan", "execute"):
+            for allow_bash in (True, False):
+                for model in ("", "gemini-4-carbon-high"):
+                    for effort in ("", "high"):
+                        for resume_conv_id in (None, "conv-abc123"):
+                            args = agy_runner._build_agy_cli_args(
+                                prompt_text="do the work",
+                                timeout_seconds=30,
+                                model=model,
+                                effort=effort,
+                                resume_conv_id=resume_conv_id,
+                                mode=mode,
+                                allow_bash=allow_bash,
+                            )
+                            offending = [
+                                arg for arg in args if arg.startswith("--agent")
+                            ]
+                            self.assertEqual(
+                                offending,
+                                [],
+                                msg=(
+                                    "custom-agent flag leaked "
+                                    f"(mode={mode}, allow_bash={allow_bash}): {args}"
+                                ),
+                            )
+
 
 class SavePlanValidationTests(unittest.TestCase):
     def test_accepts_plan_inside_plans_dir(self) -> None:

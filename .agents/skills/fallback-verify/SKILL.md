@@ -17,7 +17,9 @@ tools or sandboxed read-only commands are needed, or
 `invoke_subagent(TypeName="research", Model="pro", ...)` for static read-only code
 audits (hardware-enforced read-only sandbox) -- instructing it to follow this
 `SKILL.md`. Never create or invoke `.agents/agents/*` custom agents (`4x` quota
-multiplier in `agy >= 1.5.17`, `antigravity-cli#1890`).
+multiplier in `agy >= 1.5.17`, `antigravity-cli#1890`), and never call
+`define_subagent` to create custom subagent types (their billing is undocumented
+by Google); use only the built-in `self` / `research` / `image-generator` types.
 
 ## 2. Hard Read-Only & Missing-Evidence Red Lines
 - Never create, modify, or delete any workspace file, install dependencies, or
