@@ -407,7 +407,8 @@ class ZeroCustomAgentQuotaTests(unittest.TestCase):
             text = _read_utf8(path)
             text.encode("ascii")
             self.assertNotIn("\t", text, f"{rel}: tabs are not allowed")
-            self.assertTrue(text.startswith(prefix), f"{rel}: invalid frontmatter")
+            normalized = text.replace("\r\n", "\n")
+            self.assertTrue(normalized.startswith(prefix), f"{rel}: invalid frontmatter")
 
     def test_rules_and_builder_stay_ascii(self) -> None:
         for rel in ("GEMINI.md", "scripts/build_installers.py"):
